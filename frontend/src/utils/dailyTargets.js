@@ -8,6 +8,75 @@ import {
 
 const DAILY_TARGETS_KEY = 'cgl_daily_syllabus_targets';
 const WEEKLY_MOCKS_KEY = 'cgl_weekly_mocks';
+export const FRESH_RESET_KEY = 'cgl_fresh_reset_v2';
+export const FRESH_RESET_TS_KEY = 'cgl_fresh_reset_ts';
+
+// One-time & manual fresh reset to clear ALL old MPSC tests/PYQs/history
+export const performFreshCglReset = () => {
+  const keysToRemove = [
+    'mpsc_cached_mocks',
+    'mpsc_cached_practice',
+    'mpsc_solved_tests',
+    'mpsc_test_history',
+    'mpsc_cached_mistakes',
+    'mpsc_deleted_mistakes',
+    'practice_pyqs',
+    'practice_pyqs_date',
+    'mpsc_srs_deck',
+    'mpsc_global_question_overrides',
+    'cgl_weekly_mocks',
+    'tests_taken',
+    'practice_accuracy',
+    'weekly_completed',
+    'xp_total',
+    'study_deficit_hours',
+    'study_backlog_tasks',
+    'study_penalty_history',
+    'total_xp_penalties'
+  ];
+
+  try {
+    keysToRemove.forEach(k => localStorage.removeItem(k));
+    // Also remove all xp_*, mpsc_test_overrides_*, mpsc_active_test_* keys
+    const dynamicKeys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith('xp_') || k.startsWith('mpsc_test_overrides_') || k.startsWith('mpsc_active_test_'))) {
+        dynamicKeys.push(k);
+      }
+    }
+    dynamicKeys.forEach(k => localStorage.removeItem(k));
+
+    localStorage.setItem(FRESH_RESET_KEY, 'true');
+    localStorage.setItem(FRESH_RESET_TS_KEY, new Date().toISOString());
+    window.dispatchEvent(new Event('storage'));
+    window.dispatchEvent(new Event('mpsc_test_submitted'));
+  } catch (e) {}
+};
+
+export const ensureFreshCglWorkspace = () => {
+  try {
+    if (localStorage.getItem(FRESH_RESET_KEY) !== 'true') {
+      performFreshCglReset();
+      return true;
+    }
+  } catch (e) {}
+  return false;
+};
+
+// Strictly checks if a test belongs to the fresh SSC CGL workspace (blocks old 983 MPSC tests!)
+export const isCglFreshTest = (t) => {
+  if (!t) return false;
+  if (t.examTag === 'SSC_CGL_2027') return true;
+  if (t.isMistakeMock) return false;
+  const resetTs = localStorage.getItem(FRESH_RESET_TS_KEY);
+  if (resetTs && t.createdAt) {
+    const tMs = new Date(t.createdAt).getTime();
+    const rMs = new Date(resetTs).getTime();
+    if (!isNaN(tMs) && !isNaN(rMs) && tMs >= rMs) return true;
+  }
+  return false;
+};
 
 export const getTodayIso = () => {
   const d = new Date();
@@ -207,8 +276,9 @@ export const collectSolvedTestQuestions = (remoteTests = []) => {
     if (!t) return;
     const id = String(t._id || t.id || '');
     if (!id) return;
-    // Skip previous weekly mocks so we don't recursively copy weekly mocks
+    // Skip previous weekly mocks & ALL old pre-reset MPSC tests
     if (t.isWeeklyMock || id.startsWith('weekly_mock_')) return;
+    if (!isCglFreshTest(t)) return;
     if (!allTestsMap.has(id) || ((t.questions?.length || 0) > (allTestsMap.get(id).questions?.length || 0))) {
       allTestsMap.set(id, t);
     }

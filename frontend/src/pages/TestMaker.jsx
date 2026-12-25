@@ -176,6 +176,8 @@ const TestMaker = () => {
       penaltyPerQuestion: penaltyPerQ,
       totalMarks: parsedQuestions.length * marksPerQ,
       questions: parsedQuestions,
+      examTag: 'SSC_CGL_2027',
+      createdAt: new Date().toISOString(),
       createdBy: auth.currentUser?.uid || 'anonymous',
       creatorName: auth.currentUser?.displayName ? auth.currentUser.displayName.split(' ')[0] : 'CGL Aspirant'
     };

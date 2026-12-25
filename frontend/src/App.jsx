@@ -8,6 +8,10 @@ import { Toaster, toast } from 'react-hot-toast';
 import { FiMenu, FiSun, FiMoon } from 'react-icons/fi';
 import Sidebar from './components/Sidebar';
 import BottomNav from './components/BottomNav';
+import { ensureFreshCglWorkspace } from './utils/dailyTargets';
+
+// One-time cleanup: clear all old MPSC cached tests/PYQs/983 solved questions so user starts 100% fresh for SSC CGL
+ensureFreshCglWorkspace();
 
 // Strictly the 5 requested features + Login/Register
 const Dashboard = lazy(() => import('./pages/Dashboard'));       // 5. Daily Target (from Syllabus)

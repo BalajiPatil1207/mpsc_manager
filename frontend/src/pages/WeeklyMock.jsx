@@ -39,6 +39,7 @@ const WeeklyMock = () => {
     try {
       const res = await axios.get('https://mpsc-manager.onrender.com/api/custom-tests/all', { timeout: 6000 });
       if (res.data?.success && Array.isArray(res.data.data)) {
+        // collectSolvedTestQuestions strictly filters out ALL old MPSC tests via isCglFreshTest
         setRemoteTests(res.data.data);
         setPoolInfo(collectSolvedTestQuestions(res.data.data));
       }
