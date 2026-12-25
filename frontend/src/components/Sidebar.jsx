@@ -19,13 +19,13 @@ const Sidebar = ({ user, isOpen, closeSidebar, onSync, isSyncing }) => {
   const navigate = useNavigate();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
-  // Strictly the 5 requested features
+  // Strictly the 5 requested features (in English)
   const navItems = [
-    { name: 'आजचे टार्गेट', path: '/', icon: <FiCheckSquare /> },
-    { name: 'टेस्ट बनवा', path: '/test-maker', icon: <FiPlusCircle /> },
-    { name: 'टेस्ट सोडवा', path: '/practice', icon: <FiBookOpen /> },
-    { name: 'साप्ताहिक मॉक', path: '/mock', icon: <FiTarget /> },
-    { name: 'ॲनालिसिस', path: '/analytics', icon: <FiBarChart2 /> }
+    { name: 'Daily Target', path: '/', icon: <FiCheckSquare /> },
+    { name: 'Create Test', path: '/test-maker', icon: <FiPlusCircle /> },
+    { name: 'Solve Test', path: '/practice', icon: <FiBookOpen /> },
+    { name: 'Weekly Mock', path: '/mock', icon: <FiTarget /> },
+    { name: 'Analytics', path: '/analytics', icon: <FiBarChart2 /> }
   ];
 
   return (
@@ -92,8 +92,8 @@ const Sidebar = ({ user, isOpen, closeSidebar, onSync, isSyncing }) => {
 
       <ConfirmModal
         isOpen={showLogoutModal}
-        title="लॉग आउट करायचे का?"
-        message="तुम्हाला तुमच्या CGLPrep OS सेशनमधून लॉग आउट करायचे आहे का?"
+        title="Log out?"
+        message="Are you sure you want to log out of your CGLPrep OS session?"
         confirmText="Log Out"
         cancelText="Cancel"
         isDanger={true}
