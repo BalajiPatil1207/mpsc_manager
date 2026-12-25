@@ -150,11 +150,12 @@ const Dashboard = () => {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '8px 14px',
+              padding: '9px 15px',
               borderRadius: '12px',
-              background: streak > 0 ? 'rgba(249,115,22,0.14)' : 'var(--bg-tertiary)',
-              border: streak > 0 ? '1px solid rgba(249,115,22,0.35)' : '1px solid var(--border-color)',
-              color: streak > 0 ? 'var(--accent-primary)' : 'var(--text-muted)',
+              background: streak > 0 ? 'rgba(249,115,22,0.28)' : 'rgba(255,255,255,0.12)',
+              border: streak > 0 ? '1px solid rgba(251,146,60,0.65)' : '1px solid rgba(255,255,255,0.24)',
+              color: streak > 0 ? '#ffedd5' : 'rgba(241,245,249,0.9)',
+              backdropFilter: 'blur(8px)',
               fontWeight: 800,
               fontSize: '0.84rem'
             }}

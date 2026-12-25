@@ -81,7 +81,7 @@ const WeeklyMock = () => {
   return (
     <div className="cgl-page">
       {/* Header */}
-      <div className="cgl-hero-header">
+      <div className="cgl-hero-header accent-emerald">
         <div>
           <span className="cgl-eyebrow">WEEKLY MOCK • {weekKey}</span>
           <h1 className="cgl-page-title">आठवड्याची १ मॉक टेस्ट</h1>

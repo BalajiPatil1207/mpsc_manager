@@ -142,7 +142,7 @@ const Analytics = () => {
   return (
     <div className="cgl-page">
       {/* Clean Header */}
-      <div className="cgl-hero-header">
+      <div className="cgl-hero-header accent-violet">
         <div>
           <span className="cgl-eyebrow">MAJHE KY CHUKTEY? • ANALYSIS</span>
           <h1 className="cgl-page-title">ॲनालिसिस</h1>

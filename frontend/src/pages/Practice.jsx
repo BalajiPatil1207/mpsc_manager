@@ -261,7 +261,7 @@ const Practice = () => {
   return (
     <div className="cgl-page">
       {/* Header */}
-      <div className="cgl-hero-header">
+      <div className="cgl-hero-header accent-blue">
         <div>
           <span className="cgl-eyebrow">SSC CGL 2027 • TEST SOLVER</span>
           <h1 className="cgl-page-title">टेस्ट सोडवा</h1>

@@ -221,7 +221,7 @@ const TestMaker = () => {
   return (
     <div className="cgl-page">
       {/* Page Header */}
-      <div className="cgl-hero-header">
+      <div className="cgl-hero-header accent-orange">
         <div>
           <span className="cgl-eyebrow">JSON TEST CREATOR</span>
           <h1 className="cgl-page-title">नवीन टेस्ट बनवा</h1>
