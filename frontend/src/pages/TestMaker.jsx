@@ -397,20 +397,6 @@ const TestMaker = () => {
         >
           📝 बल्क टेस्ट क्रिएटर (Bulk Test Maker)
         </button>
-        <button 
-          onClick={() => setActiveTab('reel')}
-          className="btn"
-          style={{
-            background: activeTab === 'reel' ? 'var(--accent-secondary)' : 'var(--glass-bg)',
-            color: activeTab === 'reel' ? '#fff' : 'var(--text-primary)',
-            padding: '8px 18px',
-            fontSize: '0.9rem',
-            fontWeight: 700,
-            borderRadius: '10px'
-          }}
-        >
-          📱 स्टडी रील्स क्रिएटर (Study Reels)
-        </button>
       </div>
 
       {activeTab === 'test' ? (

@@ -348,12 +348,12 @@ const Analytics = () => {
         </div>
         <div className="flex-row gap-2" style={{ flexWrap: 'wrap' }}>
           <button 
-            onClick={() => navigate('/mistakes')} 
+            onClick={() => navigate('/practice')} 
             className="btn"
             style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', background: 'var(--glass-bg)', border: '1px solid var(--border-color)' }}
           >
-            <FiBookOpen color="var(--danger)" />
-            <span>मिस्टेक बुक (चुका सराव)</span>
+            <FiBookOpen color="var(--info)" />
+            <span>टेस्ट सोडवा</span>
           </button>
           <button 
             onClick={() => navigate('/mock')} 
@@ -361,7 +361,7 @@ const Analytics = () => {
             style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px' }}
           >
             <FiTarget />
-            <span>नवीन चाचणी सोडवा</span>
+            <span>साप्ताहिक मॉक टेस्ट</span>
           </button>
         </div>
       </div>
@@ -747,11 +747,11 @@ const Analytics = () => {
           </div>
 
           <button 
-            onClick={() => navigate('/mistakes')} 
+            onClick={() => navigate('/mock')} 
             className="btn btn-primary"
             style={{ fontSize: '0.85rem', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            <span>मिस्टेक बुक रिव्हिजन</span>
+            <span>साप्ताहिक मॉक सोडवा</span>
             <FiArrowRight />
           </button>
         </div>
