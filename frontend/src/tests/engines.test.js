@@ -111,25 +111,25 @@ test('calculateNextSm2Interval: "hard" rating resets repetitions and interval to
   assert.equal(result.nextStage, 1);
 });
 
-test('calculateNextSm2Interval: "good" progression scales smoothly', () => {
+test('calculateNextSm2Interval: "good" progression follows 1-7-21 revision rule', () => {
   // First review: interval 1
   const card1 = { repetitions: 0, interval: 1, easeFactor: 2.5 };
   const r1 = calculateNextSm2Interval(card1, 'good');
   assert.equal(r1.nextRepetitions, 1);
   assert.equal(r1.nextInterval, 1);
 
-  // Second review: interval 3
+  // Second review: interval 7
   const card2 = { repetitions: 1, interval: 1, easeFactor: 2.5 };
   const r2 = calculateNextSm2Interval(card2, 'good');
   assert.equal(r2.nextRepetitions, 2);
-  assert.equal(r2.nextInterval, 3);
+  assert.equal(r2.nextInterval, 7);
 
-  // Third review: interval = 3 * 2.5 = 8 (Stage 4)
-  const card3 = { repetitions: 2, interval: 3, easeFactor: 2.5 };
+  // Third review: interval 21 (Stage 5)
+  const card3 = { repetitions: 2, interval: 7, easeFactor: 2.5 };
   const r3 = calculateNextSm2Interval(card3, 'good');
   assert.equal(r3.nextRepetitions, 3);
-  assert.equal(r3.nextInterval, 8);
-  assert.equal(r3.nextStage, 4);
+  assert.equal(r3.nextInterval, 21);
+  assert.equal(r3.nextStage, 5);
 });
 
 test('calculateNextSm2Interval: "easy" accelerates intervals with boost', () => {
@@ -137,9 +137,8 @@ test('calculateNextSm2Interval: "easy" accelerates intervals with boost', () => 
   const result = calculateNextSm2Interval(card, 'easy');
 
   assert.equal(result.nextRepetitions, 3);
-  // Interval scaled by 2.5 * 1.3: 6 * 3.25 = 20
   assert.ok(result.nextInterval >= 19);
-  assert.equal(result.nextEf, 2.65); // EF increased
+  assert.equal(result.nextEf, 2.65);
   assert.ok(result.nextStage >= 4);
 });
 
@@ -151,103 +150,64 @@ test('getStageFromInterval correctly maps interval days to 1-5 stages', () => {
   assert.equal(getStageFromInterval(30), 5);
 });
 
-test('getCardIntervalPreviews returns preview for all 3 buttons', () => {
+test('getCardIntervalPreviews returns preview for all 3 buttons (1-7-21)', () => {
   const card = { repetitions: 1, interval: 1, easeFactor: 2.5 };
   const previews = getCardIntervalPreviews(card);
 
   assert.equal(previews.hard, 1);
-  assert.equal(previews.good, 3);
-  assert.equal(previews.easy, 6);
+  assert.equal(previews.good, 7);
+  assert.equal(previews.easy, 21);
 });
 
 // ==========================================
-// 3. 3+3 Alternate Day Schedule Unit Tests
+// 3. SSC CGL 2027 Timetable Unit Tests
 // ==========================================
 
-test('getScheduleForDate accurately routes Mon/Wed/Fri to Group A with Daily CSAT', () => {
-  // Monday: 18/05/2026 (day 1)
+test('getScheduleForDate accurately routes Mon-Sat to SSC CGL 5-block daily routine', () => {
   const mondaySched = getScheduleForDate('18/05/2026');
   assert.equal(mondaySched.key, 'A');
-  assert.equal(mondaySched.tasks.length, 4);
+  assert.equal(mondaySched.tasks.length, 5);
 
   const taskIds = mondaySched.tasks.map(t => t.id);
-  assert.ok(taskIds.includes('gk_pol'));
-  assert.ok(taskIds.includes('gk_his'));
-  assert.ok(taskIds.includes('gk_ca'));
-  assert.ok(taskIds.includes('csat_maths_reasoning'));
+  assert.ok(taskIds.includes('cgl_lectures'));
+  assert.ok(taskIds.includes('cgl_active_rev'));
+  assert.ok(taskIds.includes('cgl_math_reason'));
+  assert.ok(taskIds.includes('cgl_eng_gk'));
+  assert.ok(taskIds.includes('cgl_error_log'));
 
-  // Wednesday: 20/05/2026 (day 3)
-  const wedSched = getScheduleForDate('20/05/2026');
-  assert.equal(wedSched.key, 'A');
-
-  // Friday: 22/05/2026 (day 5)
-  const friSched = getScheduleForDate('22/05/2026');
-  assert.equal(friSched.key, 'A');
+  assert.equal(getScheduleForDate('19/05/2026').key, 'A');
+  assert.equal(getScheduleForDate('20/05/2026').key, 'A');
+  assert.equal(getScheduleForDate('21/05/2026').key, 'A');
+  assert.equal(getScheduleForDate('22/05/2026').key, 'A');
+  assert.equal(getScheduleForDate('23/05/2026').key, 'A');
 });
 
-test('getScheduleForDate accurately routes Tue/Thu/Sat to Group B with Daily CSAT', () => {
-  // Tuesday: 19/05/2026 (day 2)
-  const tueSched = getScheduleForDate('19/05/2026');
-  assert.equal(tueSched.key, 'B');
-  assert.equal(tueSched.tasks.length, 4);
-
-  const taskIds = tueSched.tasks.map(t => t.id);
-  assert.ok(taskIds.includes('gk_geo'));
-  assert.ok(taskIds.includes('gk_sci'));
-  assert.ok(taskIds.includes('gk_eco'));
-  assert.ok(taskIds.includes('csat_maths_reasoning'));
-
-  // Thursday: 21/05/2026 (day 4)
-  const thuSched = getScheduleForDate('21/05/2026');
-  assert.equal(thuSched.key, 'B');
-
-  // Saturday: 23/05/2026 (day 6)
-  const satSched = getScheduleForDate('23/05/2026');
-  assert.equal(satSched.key, 'B');
-});
-
-test('getScheduleForDate routes Sunday to Group C (Consolidation Day)', () => {
-  // Sunday: 24/05/2026 (day 0)
+test('getScheduleForDate routes Sunday to SSC CGL Mock & Backlog Cap', () => {
   const sunSched = getScheduleForDate('24/05/2026');
   assert.equal(sunSched.key, 'C');
-  assert.equal(sunSched.tasks.length, 4);
+  assert.equal(sunSched.tasks.length, 2);
 
   const taskIds = sunSched.tasks.map(t => t.id);
-  assert.ok(taskIds.includes('srs_weekly_review'));
-  assert.ok(taskIds.includes('sunday_mega_mock'));
-  assert.ok(taskIds.includes('mistake_book_audit'));
-  assert.ok(taskIds.includes('backlog_recovery'));
+  assert.ok(taskIds.includes('cgl_sun_mock'));
+  assert.ok(taskIds.includes('cgl_sun_backlog'));
 });
 
 // ==========================================
 // 4. Test Launcher Unit Tests
 // ==========================================
 
-test('doesTestMatchTodaySubjects correctly filters tests by timetable group', () => {
-  const polityTest = { subject: 'भारतीय राज्यव्यवस्था', title: 'संविधान सभा' };
-  const historyTest = { subject: 'इतिहास', title: 'समाजसुधारक' };
-  const geoTest = { subject: 'भूगोल', title: 'महाराष्ट्राच्या नद्या' };
-  const sciTest = { subject: 'सामान्य विज्ञान', title: 'जीवशास्त्र' };
-  const csatTest = { subject: 'CSAT', title: 'अंकगणित व बुद्धिमत्ता' };
+test('doesTestMatchTodaySubjects allows all SSC CGL Tier-I pillars daily & Sunday', () => {
+  const quantTest = { subject: 'मात्रात्मक अभियोग्यता', title: 'Percentage PYQs' };
+  const reasonTest = { subject: 'सामान्य बुद्धिमत्ता और तर्क', title: 'Coding-Decoding' };
+  const engTest = { subject: 'English Comprehension', title: 'Cloze Test' };
+  const polityTest = { subject: 'भारतीय राजव्यवस्था', title: 'मूल अधिकार' };
 
-  // Group A (Mon/Wed/Fri): Polity, History, Current Affairs + CSAT
+  assert.equal(doesTestMatchTodaySubjects(quantTest, 'A'), true);
+  assert.equal(doesTestMatchTodaySubjects(reasonTest, 'A'), true);
+  assert.equal(doesTestMatchTodaySubjects(engTest, 'A'), true);
   assert.equal(doesTestMatchTodaySubjects(polityTest, 'A'), true);
-  assert.equal(doesTestMatchTodaySubjects(historyTest, 'A'), true);
-  assert.equal(doesTestMatchTodaySubjects(csatTest, 'A'), true);
-  assert.equal(doesTestMatchTodaySubjects(geoTest, 'A'), false);
-  assert.equal(doesTestMatchTodaySubjects(sciTest, 'A'), false);
-
-  // Group B (Tue/Thu/Sat): Geography, Science, Economics + CSAT
-  assert.equal(doesTestMatchTodaySubjects(geoTest, 'B'), true);
-  assert.equal(doesTestMatchTodaySubjects(sciTest, 'B'), true);
-  assert.equal(doesTestMatchTodaySubjects(csatTest, 'B'), true);
-  assert.equal(doesTestMatchTodaySubjects(polityTest, 'B'), false);
-  assert.equal(doesTestMatchTodaySubjects(historyTest, 'B'), false);
-
-  // Group C (Sunday): All subjects eligible
+  assert.equal(doesTestMatchTodaySubjects(quantTest, 'C'), true);
   assert.equal(doesTestMatchTodaySubjects(polityTest, 'C'), true);
-  assert.equal(doesTestMatchTodaySubjects(geoTest, 'C'), true);
-  assert.equal(doesTestMatchTodaySubjects(csatTest, 'C'), true);
 });
 
 test('getSolvedTestIds combines solved tests and history', () => {

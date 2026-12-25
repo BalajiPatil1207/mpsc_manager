@@ -1,16 +1,16 @@
-// MPSC 2027 Micro-Syllabus Progress Tracker & Mastery Engine
+// SSC CGL 2027 Micro-Syllabus Progress Tracker & Mastery Engine
 import masterSyllabus from '../data/masterSyllabus.json';
 
-const STORAGE_KEY = 'mpsc_micro_syllabus_progress';
+const STORAGE_KEY = 'ssc_cgl_micro_syllabus_progress';
 
 // Helper to generate consistent, deterministic subtopic key
 export const getSubtopicKey = (subject, topicName, subtopicName) => {
   return `${subject}__${topicName}__${subtopicName}`.replace(/\s+/g, '_');
 };
 
-export const getMicroSyllabusData = (examKey = 'MPSC_RAJYASEVA') => {
+export const getMicroSyllabusData = (examKey = 'SSC_CGL_TIER1') => {
   const syllabusObj = masterSyllabus.syllabus || {};
-  return syllabusObj[examKey] || syllabusObj['MPSC_RAJYASEVA'] || [];
+  return syllabusObj[examKey] || syllabusObj['SSC_CGL_TIER1'] || [];
 };
 
 export const getMicroSyllabusProgress = () => {
@@ -76,7 +76,7 @@ export const toggleSubtopicStatus = (key, type = 'studied') => {
   };
 };
 
-export const getMicroSyllabusStats = (examKey = 'MPSC_RAJYASEVA') => {
+export const getMicroSyllabusStats = (examKey = 'SSC_CGL_TIER1') => {
   const syllabus = getMicroSyllabusData(examKey);
   const progress = getMicroSyllabusProgress();
 

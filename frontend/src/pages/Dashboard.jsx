@@ -21,7 +21,10 @@ import {
   checkDeficitResetEligibility,
   recordDeficitReset,
   SCHEDULE_GROUPS,
-  getScheduleForDate
+  getScheduleForDate,
+  parseDurationMinutes,
+  getCurrentCglPhase,
+  CGL_DAILY_HOURS_TARGET
 } from '../utils/deficitTracker';
 import { getDueSrsItems, addTopicToSrs, getSrsStats } from '../utils/srsEngine';
 import { playSound } from '../utils/sound';
@@ -52,20 +55,44 @@ const AnimatedNumber = ({ value }) => {
 };
 
 const topicsMap = {
-  gk_pol: ["संविधान सभा व पार्श्वभूमी", "प्रस्ताविका व नागरिकत्व", "मूलभूत हक्क (भाग ३)", "मार्गदर्शक तत्त्वे व कर्तव्ये", "राष्ट्रपती व राज्यपाल", "संसद व विधीमंडळ", "सर्वोच्च व उच्च न्यायालय"],
-  gk_his: ["१८५७ चा उठाव व पार्श्वभूमी", "महाराष्ट्रातील समाजसुधारक", "राष्ट्रीय चळवळ (मवाळ व जहाल)", "गांधी युग व जनआंदोलने", "संयुक्त महाराष्ट्र चळवळ", "स्वातंत्र्योत्तर महाराष्ट्र"],
-  gk_ca:  ["महाराष्ट्र शासकीय योजना व पुरस्कार", "राष्ट्रीय व आंतरराष्ट्रीय महत्त्वाच्या घडामोडी", "आर्थिक घडामोडी व निर्देशांक", "पर्यावरण व विज्ञान तंत्रज्ञान", "क्रीडा व व्यक्तीविशेष"],
-  csat_maths_reasoning: ["संख्यामाला व अक्षरमाला (Series)", "कोडिंग-डिकोडिंग व नातेसंबंध", "बैठक व्यवस्था व दिशा ज्ञान", "शेकडेवारी व नफा-तोटा", "सरासरी व गुणोत्तर-प्रमाण", "काळ, काम व वेग", "वेन आकृत्या व घड्याळ/कॅलेंडर"],
-  gk_geo: ["महाराष्ट्राची प्राकृतिक रचना व घाट", "महाराष्ट्राची नदीप्रणाली (गोदावरी, भीमा, कृष्णा)", "हवामान, पर्जन्य व मान्सून", "मृदा व वने (जंगले)", "खनिज संपत्ती व ऊर्जा साधने", "लोकसंख्या भूगोल व पर्यावरण"],
-  gk_sci: ["प्राणी व वनस्पतींचे वर्गीकरण", "मानवी आरोग्य व रोगशास्त्र", "पचन, श्वसन व रक्ताभिसरण संस्था", "प्रकाश व ध्वनी (Light & Sound)", "विद्युतधारा व चुंबकत्व", "अणूची रचना व रासायनिक अभिक्रिया"],
-  gk_eco: ["राष्ट्रीय उत्पन्न (GDP, GNP)", "रिझर्व्ह बँक (RBI) व बँकिंग", "दारिद्र्य व बेरोजगारी मापन", "सार्वजनिक वित्त (कर रचना व बजेट)", "परकीय व्यापार व BOP", "शाश्वत विकास व शासकीय आर्थिक योजना"],
-  srs_weekly_review: ["आठवड्यातील सर्व कठीण संकल्पना रिव्हिजन", "Spaced Repetition Flashcards रिव्ह्यू", "शॉर्ट नोट्स व हायलाइट्स रिव्हिजन"],
-  sunday_mega_mock: ["MPSC राज्यसेवा / संयुक्त पूर्व सर्वसमावेशक मॉक टेस्ट", "नेगेटिव्ह मार्किंग मॅनेजमेंट (+१ / -०.२५)", "वेळेचे अचूक नियोजन (Time per Question)"],
-  mistake_book_audit: ["आजच्या टेस्टमध्ये चुकलेल्या प्रश्नांची कारणे", "Mistake Book मधील वीव्हड प्रश्न पुन्हा सोडवणे", "वारंवार चुकणारे टॉपिक्स हायलाइट करणे"],
-  backlog_recovery: ["मागील ७ दिवसांतील अपूर्ण राहिलेले टास्क्स क्लिअर करणे", "अभ्यास तूट (Deficit Hours) शून्य करणे", "पुढील आठवड्यासाठी १००% सज्ज होणे"],
-  // Backward compatibility
-  reasoning: ["Number Series", "Alphabet Series", "Coding-Decoding", "Analogy", "Blood Relations", "Direction Test"],
-  maths: ["Number System", "BODMAS & Fractions", "LCM & HCF", "Percentage", "Profit & Loss", "Simple Interest"]
+  cgl_lectures: [
+    "Adda247 बॅच: 3 लेक्चर्स (1.25x वर संक्षिप्त नोट्स)",
+    "Maths + Reasoning + English/GK बॅच लेक्चर्स",
+    "संकल्पनांवर भर, लांब नोट्स टाळा (30% जागा मोकळी ठेवा)"
+  ],
+  cgl_active_rev: [
+    "आज शिकलेले नियम व सूत्रे स्वतः आठवून लिहा",
+    "2-3 उदाहरणे न पाहता स्वतः सोडवा",
+    "1-7-21 उजळणी नियमानुसार आजच्या शॉर्ट नोट्स"
+  ],
+  cgl_math_reason: [
+    "अंकगणित: प्रतिशत, अनुपात, लाभ-हानि, ब्याज (20-30 PYQs)",
+    "तर्कशास्त्र: सादृश्य, श्रृंखला, कोडिंग-डिकोडिंग, न्यायवाक्य (15-25 PYQs)",
+    "अंकगणित: समय-गति-दूरी, समय-कार्य, मिश्रण, औसत (20-30 PYQs)",
+    "उन्नत गणित: बीजगणित, ज्यामिति, क्षेत्रमिति, त्रिकोणमिति (20-30 PYQs)",
+    "तर्कशास्त्र: रक्त संबंध, दिशा, वेन आरेख, बैठक व्यवस्था (15-25 PYQs)"
+  ],
+  cgl_eng_gk: [
+    "English (45 मि.): Vocab + Grammar | GK: भारतीय राजव्यवस्था (मुख्य 15 + 3 विषय)",
+    "English (45 मि.): RC / Cloze Test | GK: आधुनिक इतिहास (1857, काँग्रेस, गाँधी युग)",
+    "English (45 मि.): Idioms, OWS, Voice | GK: भूगोल (पर्वत, दर्रे, नद्या, उद्याने)",
+    "English (45 मि.): PQRS + Error Spotting | GK: विज्ञान (भौतिकी, रसायन, जीवविज्ञान)",
+    "English (45 मि.): Vocab Revision | GK: अर्थव्यवस्था + स्टॅटिक जीके व समसामयिकी"
+  ],
+  cgl_error_log: [
+    "2-3 चुका मूळ कारणासह नोंदवा: संकल्पना चूक",
+    "2-3 चुका मूळ कारणासह नोंदवा: शब्दांचा अर्थ न कळणे",
+    "2-3 चुका मूळ कारणासह नोंदवा: घाई / सिली मिस्टेक"
+  ],
+  cgl_sun_mock: [
+    "पूर्ण/विभागनिहाय SSC CGL मॉक टेस्ट (वेळेच्या मर्यादेत)",
+    "Error Log अद्यतन व साप्ताहिक चालू घडामोडी",
+    "मॉक मधील नवीन नोंदी 30% रिकाम्या जागेत जोडा"
+  ],
+  cgl_sun_backlog: [
+    "कमाल 1 तासात फक्त बाकी राहिलेले लेक्चर्स/नोट्स पूर्ण करा",
+    "बॅकलॉग ताण न घेता पुढील आठवड्याची तयारी करा"
+  ]
 };
 
 const getTopicIndexes = () => {
@@ -85,22 +112,14 @@ const getTopicForTask = (taskId, indexOverride) => {
 };
 
 const getTitleForTask = (taskId, indexOverride) => {
-  const indexes = getTopicIndexes();
-  const idx = indexOverride !== undefined ? indexOverride : (indexes[taskId] || 0);
   const titles = {
-    'gk_pol': '🏛️ भारतीय राज्यव्यवस्था (Polity)',
-    'gk_his': '📜 इतिहास (History)',
-    'gk_ca': '📰 चालू घडामोडी (Current Affairs)',
-    'csat_maths_reasoning': `📐 अंकगणित व बुद्धिमत्ता (CSAT Daily Set ${idx + 1})`,
-    'gk_geo': '🌍 भूगोल व पर्यावरण (Geography)',
-    'gk_sci': '🔬 सामान्य विज्ञान (General Science)',
-    'gk_eco': '💰 भारतीय अर्थव्यवस्था (Economics)',
-    'srs_weekly_review': '⚡ संपूर्ण आठवड्याची रिव्हिजन (SRS Flashcards)',
-    'sunday_mega_mock': '📋 १ फुल मॉक टेस्ट (100 Qs / 100 Marks)',
-    'mistake_book_audit': '📖 मिस्टेक बुक ॲनालिसिस व त्रुटी सुधारणा',
-    'backlog_recovery': '🎯 आठवड्याचा बॅकलॉग भरून काढणे',
-    'reasoning': `🧠 Reasoning Practice (Set ${idx + 1})`,
-    'maths': '📐 Maths Practice'
+    'cgl_lectures': '🎥 बॅच लेक्चर्स (Adda247)',
+    'cgl_active_rev': '⚡ त्वरित सक्रिय उजळणी (Active Revision)',
+    'cgl_math_reason': '📐 गणित आणि तर्कशास्त्र सराव',
+    'cgl_eng_gk': '🔤 इंग्रजी + GK/GS नोट्स आणि उजळणी',
+    'cgl_error_log': '📕 Error Log समारोप',
+    'cgl_sun_mock': '📋 उजळणी आणि मॉक टेस्ट',
+    'cgl_sun_backlog': '🎯 बॅकलॉग मर्यादा'
   };
   return titles[taskId];
 };
@@ -114,29 +133,27 @@ const getInitialTasksForToday = () => {
   }));
 };
 
+const isLegacyMpscTasks = (parsed) => {
+  if (!Array.isArray(parsed) || parsed.length === 0) return true;
+  const legacyIds = new Set(['gk_pol', 'gk_his', 'gk_ca', 'gk_geo', 'gk_sci', 'gk_eco', 'csat_maths_reasoning', 'srs_weekly_review', 'sunday_mega_mock', 'mistake_book_audit', 'backlog_recovery', 'reasoning', 'maths']);
+  return parsed.some(t => legacyIds.has(t.id));
+};
+
 const getScheduleSubjectsPills = (groupKey) => {
-  if (groupKey === 'A') {
+  if (groupKey === 'C') {
     return [
-      { name: '🏛️ राज्यव्यवस्था', isCsat: false },
-      { name: '📜 इतिहास', isCsat: false },
-      { name: '📰 चालू घडामोडी', isCsat: false },
-      { name: '📐 CSAT रोज', isCsat: true }
-    ];
-  } else if (groupKey === 'B') {
-    return [
-      { name: '🌍 भूगोल', isCsat: false },
-      { name: '🔬 सामान्य विज्ञान', isCsat: false },
-      { name: '💰 अर्थव्यवस्था', isCsat: false },
-      { name: '📐 CSAT रोज', isCsat: true }
-    ];
-  } else {
-    return [
-      { name: '⚡ SRS रिव्हिजन', isCsat: false },
-      { name: '📋 फुल मॉक टेस्ट', isCsat: false },
-      { name: '📖 मिस्टेक बुक', isCsat: false },
-      { name: '🎯 बॅकलॉग भरून काढणे', isCsat: true }
+      { name: '📋 मॉक टेस्ट (2-3 तास)', isCsat: false },
+      { name: '📕 Error Log अद्यतन', isCsat: false },
+      { name: '🎯 बॅकलॉग (कमाल 1 तास)', isCsat: true }
     ];
   }
+  return [
+    { name: '🎥 Adda247 (3.5-4.5 तास)', isCsat: false },
+    { name: '⚡ Active Rev (1 तास)', isCsat: false },
+    { name: '📐 गणित+तर्क (1.5 तास)', isCsat: false },
+    { name: '🔤 Eng+GK (1.5-2 तास)', isCsat: false },
+    { name: '📕 Error Log (15-20 मि.)', isCsat: true }
+  ];
 };
 
 const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
@@ -152,14 +169,8 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
 
       if (saved && saved !== 'undefined' && saved !== 'null') {
         let parsed = JSON.parse(saved);
-        // Detect legacy tasks: if parsed has > 4 tasks OR contains old IDs (e.g. reasoning, maths, or mixed Group A + B)
-        const isLegacyOldFormat = Array.isArray(parsed) && (
-          parsed.length > 4 ||
-          parsed.some(t => t.id === 'reasoning' || t.id === 'maths') ||
-          (parsed.some(t => t.id === 'gk_pol') && parsed.some(t => t.id === 'gk_geo'))
-        );
-
-        if (!isLegacyOldFormat && Array.isArray(parsed) && parsed.length > 0 && savedDate === logicalToday && savedGroup === currentSchedule.key) {
+        // Automatically migrate legacy MPSC tasks to SSC CGL 2027 timetable
+        if (!isLegacyMpscTasks(parsed) && savedDate === logicalToday && savedGroup === currentSchedule.key) {
           return parsed.sort((a, b) => {
             if (a.completed === b.completed) return 0;
             return a.completed ? 1 : -1;
@@ -309,17 +320,15 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
       playSound.playSuccess();
       toast.success(`🎉 टाॅपिक पूर्ण! +${TASK_XP_REWARD} XP मिळाले!`);
 
-      // Automatically queue completed topic into Spaced Repetition (SRS)
+      // Automatically queue completed topic into 1-7-21 Spaced Repetition (SRS)
       try {
         const topicName = getTopicForTask(taskId) || targetTask?.title;
-        const subjectName = targetTask?.title?.includes('Polity') ? 'राज्यशास्त्र'
-          : targetTask?.title?.includes('Geography') ? 'महाराष्ट्र भूगोल'
-          : targetTask?.title?.includes('History') ? 'इतिहास'
-          : targetTask?.title?.includes('Economics') ? 'अर्थव्यवस्था'
-          : targetTask?.title?.includes('Science') ? 'सामान्य विज्ञान'
-          : targetTask?.title?.includes('Reasoning') ? 'Reasoning'
-          : targetTask?.title?.includes('Maths') ? 'Maths'
-          : 'General';
+        const subjectName = targetTask?.id === 'cgl_math_reason' ? 'मात्रात्मक अभियोग्यता'
+          : targetTask?.id === 'cgl_eng_gk' ? 'English Comprehension'
+          : targetTask?.id === 'cgl_lectures' ? 'Adda247 Batch'
+          : targetTask?.id === 'cgl_active_rev' ? 'Active Revision'
+          : targetTask?.id === 'cgl_error_log' ? 'Error Log'
+          : targetTask?.subject || 'SSC CGL';
 
         addTopicToSrs({
           topicId: taskId,
@@ -494,19 +503,13 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
     const lastDate = localStorage.getItem('last_task_date');
     const savedGroup = localStorage.getItem('user_daily_tasks_group');
 
-    // Auto-migrate if current tasks list is old legacy format (>4 tasks or old IDs)
+    // Auto-migrate if current tasks list is old legacy MPSC format
     let currentSaved = [];
     try {
       currentSaved = JSON.parse(localStorage.getItem('user_daily_tasks') || '[]');
     } catch(e) {}
 
-    const isOldLegacy = Array.isArray(currentSaved) && (
-      currentSaved.length > 4 ||
-      currentSaved.some(t => t.id === 'reasoning' || t.id === 'maths') ||
-      (currentSaved.some(t => t.id === 'gk_pol') && currentSaved.some(t => t.id === 'gk_geo'))
-    );
-
-    if (isOldLegacy || savedGroup !== currentSchedule.key) {
+    if (isLegacyMpscTasks(currentSaved) || savedGroup !== currentSchedule.key) {
       const freshTasks = getInitialTasksForToday();
       setDailyTasks(freshTasks);
       setActiveGroupKey(currentSchedule.key);
@@ -561,11 +564,7 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
   
   let completedMinutes = 0;
   completedTasks.forEach(t => {
-    if (t.duration.includes('hr')) {
-      completedMinutes += parseInt(t.duration) * 60;
-    } else if (t.duration.includes('min')) {
-      completedMinutes += parseInt(t.duration);
-    }
+    completedMinutes += parseDurationMinutes(t.duration);
   });
 
   const displayHours = Math.floor(completedMinutes / 60);
@@ -575,7 +574,7 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
   
   const pastWeeklyTasks = parseInt(localStorage.getItem('weekly_completed')) || 0;
   const currentWeeklyTotal = pastWeeklyTasks + completedTasks.length;
-  const weeklySyllabusPercent = Math.min(100, Math.round((currentWeeklyTotal / 28) * 100)); // 4 tasks * 7 days = 28 (3+3 Alternate Schedule)
+  const weeklySyllabusPercent = Math.min(100, Math.round((currentWeeklyTotal / 32) * 100)); // 5*6 + 2 = 32 weekly blocks
 
   const [dueRevisionCount, setDueRevisionCount] = useState(() => getDueSrsItems().length);
 
@@ -586,10 +585,12 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
   const practiceAccuracy = parseFloat(localStorage.getItem('practice_accuracy')) || (currentWeeklyTotal > 0 ? 85 : 0);
 
   const calculateDaysLeft = () => {
-    const target = new Date('2027-04-04T00:00:00');
+    const target = new Date('2027-09-01T00:00:00');
     const diff = target - new Date();
     return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
   };
+
+  const activePhase = getCurrentCglPhase();
 
   return (
     <div className="dashboard-wrapper flex-col gap-6" style={{ paddingBottom: '40px', animation: 'fadeIn 0.6s ease-out' }}>
@@ -615,7 +616,7 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
         <div className="flex-col gap-2">
           <div className="flex-row align-center justify-between" style={{ width: '100%' }}>
             <span style={{ color: 'var(--accent-primary)', fontWeight: 700, fontSize: '0.875rem', letterSpacing: '2px' }}>
-              MPSC 2027 • DYNAMIC PREP
+              SSC CGL 2027 • {CGL_DAILY_HOURS_TARGET} TARGET
             </span>
             <button onClick={handleInstallClick} className="btn mobile-only-btn" style={{ background: 'var(--accent-glow)', border: '1px solid var(--accent-primary)', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }} title="Install App">
               <FiDownload size={16} color="var(--accent-primary)" />
@@ -627,7 +628,9 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
             </h1>
             <span style={{ fontSize: '2rem' }}>👋</span>
           </div>
-          <p style={{ color: 'var(--text-secondary)' }}>Welcome to your personalized Study OS</p>
+          <p style={{ color: 'var(--text-secondary)' }}>
+            {activePhase.phase} • 1-7-21 उजळणी नियम
+          </p>
         </div>
         
         <div className="dashboard-header-actions stat-cards-carousel">
@@ -636,7 +639,7 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
             <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem', margin: '0 auto' }}>⏳</div>
             <div className="flex-col" style={{ alignItems: 'center' }}>
               <span style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--danger)' }}><AnimatedNumber value={calculateDaysLeft()} /> <span style={{fontSize:'1rem'}}>Days</span></span>
-              <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>MPSC 2027</span>
+              <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>SSC CGL 2027</span>
             </div>
           </div>
           
@@ -902,19 +905,19 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
               </div>
             </div>
             
-            {/* MPSC 3+3 Alternate Day Schedule Banner & Switcher */}
+            {/* SSC CGL 2027 Daily Timetable Banner & Switcher */}
             <div className={`mpsc-schedule-banner group-${activeGroupKey.toLowerCase()}`}>
               <div className="schedule-banner-top">
                 <div className="schedule-banner-left">
                   <div className={`schedule-group-badge badge-${activeGroupKey.toLowerCase()}`}>
-                    {activeGroupKey === 'A' ? 'A' : activeGroupKey === 'B' ? 'B' : 'C'}
+                    {activeGroupKey === 'C' ? 'र' : 'CGL'}
                   </div>
                   <div className="schedule-banner-titles">
                     <div className="schedule-group-name">
                       {SCHEDULE_GROUPS[activeGroupKey]?.name}
                     </div>
                     <div className="schedule-group-days">
-                      • {SCHEDULE_GROUPS[activeGroupKey]?.daysLabel}
+                      • {activePhase.shortTitle} ({CGL_DAILY_HOURS_TARGET})
                     </div>
                   </div>
                 </div>
@@ -922,9 +925,9 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
                 <button
                   onClick={() => setIsScheduleModalOpen(true)}
                   className="schedule-view-btn"
-                  title="संपूर्ण आठवड्याचे ३+३ वेळापत्रक पहा"
+                  title="संपूर्ण SSC CGL 2027 वेळापत्रक व ४ टप्पे पहा"
                 >
-                  📅 <span>वेळापत्रक</span>
+                  📅 <span>वेळापत्रक व टप्पे</span>
                 </button>
               </div>
 
@@ -942,23 +945,16 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
                 <button 
                   onClick={() => handleApplyGroup('A')}
                   className={`schedule-tab-item ${activeGroupKey === 'A' ? 'active-a' : ''}`}
-                  title="सोम, बुध, शुक्र: राज्यव्यवस्था, इतिहास, चालू घडामोडी + CSAT"
+                  title="सोम ते शनि: Adda247 + Active Revision + Maths/Reasoning + English/GK + Error Log"
                 >
-                  गट 'अ'
-                </button>
-                <button 
-                  onClick={() => handleApplyGroup('B')}
-                  className={`schedule-tab-item ${activeGroupKey === 'B' ? 'active-b' : ''}`}
-                  title="मंगळ, गुरु, शनि: भूगोल, विज्ञान, अर्थव्यवस्था + CSAT"
-                >
-                  गट 'ब'
+                  सोम – शनि (7-9 तास)
                 </button>
                 <button 
                   onClick={() => handleApplyGroup('C')}
                   className={`schedule-tab-item ${activeGroupKey === 'C' ? 'active-c' : ''}`}
-                  title="रविवार: उजळणी, मॉक टेस्ट, मिस्टेक बुक"
+                  title="रविवार: मॉक टेस्ट, Error Log व कमाल 1 तास बॅकलॉग"
                 >
-                  रविवार
+                  रविवार (मॉक + बॅकलॉग)
                 </button>
               </div>
             </div>
@@ -993,7 +989,7 @@ const Dashboard = ({ user, deferredPrompt, setDeferredPrompt }) => {
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span className="task-duration-badge">
-                          🕒 {task.duration}
+                          🕒 {task.durationLabel || task.duration}
                         </span>
                         {isEditingTasks && (
                           <button onClick={() => handleDeleteTask(task.id)} style={{ background: 'transparent', border: 'none', color: 'var(--danger)', cursor: 'pointer', outline: 'none', padding: '2px', display: 'flex', alignItems: 'center' }} title="Remove Task">

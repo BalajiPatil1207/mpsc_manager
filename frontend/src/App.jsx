@@ -245,7 +245,7 @@ function App() {
         } else {
           // Default: Seamless instant access for all devices (mobile & desktop)
           try { localStorage.setItem('guest_user', 'true'); } catch (e) {}
-          setUser({ uid: 'guest_user_101', displayName: 'MPSC Aspirant', email: 'aspirant@mpsc.local', features: {} });
+          setUser({ uid: 'guest_user_101', displayName: 'SSC CGL Aspirant', email: 'aspirant@cgl.local', features: {} });
         }
         setLoading(false);
       }
@@ -323,7 +323,7 @@ function App() {
          <div className="ring"></div>
          <span className="premium-loader-text" style={{ fontSize: '1.25rem', fontFamily: 'serif', fontStyle: 'italic', color: 'var(--accent-primary)' }}>1207</span>
       </div>
-      <p style={{ color: 'var(--text-secondary)', letterSpacing: '3px', textTransform: 'uppercase', animation: 'pulse 1.5s infinite', fontSize: '0.875rem', fontWeight: 600 }}>Loading MahaPrep</p>
+      <p style={{ color: 'var(--text-secondary)', letterSpacing: '3px', textTransform: 'uppercase', animation: 'pulse 1.5s infinite', fontSize: '0.875rem', fontWeight: 600 }}>Loading CGLPrep</p>
     </div>
   );
 
@@ -367,7 +367,7 @@ function App() {
                            <FiMenu size={24} />
                          </button>
                        )}
-                       <span className="mobile-only-title" style={{ fontWeight: 'bold', fontSize: '1.25rem', color: 'var(--text-primary)' }}>MahaPrep OS</span>
+                       <span className="mobile-only-title" style={{ fontWeight: 'bold', fontSize: '1.25rem', color: 'var(--text-primary)' }}>CGLPrep OS</span>
                      </div>
                      <div style={{ display: 'flex', gap: '8px' }}>
                         <button onClick={toggleTheme} className="btn" style={{ background: 'var(--glass-bg)', border: '1px solid var(--border-color)', borderRadius: '50%', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }} title="Toggle Theme">

@@ -1,6 +1,6 @@
 {
-  "short_name": "MahaPrep",
-  "name": "MahaPrep AI Study OS",
+  "short_name": "CGLPrep",
+  "name": "CGLPrep AI Study OS (SSC CGL 2027)",
   "icons": [
     {
       "src": "mpsc-3.png",
@@ -19,5 +19,5 @@
   "theme_color": "#050505",
   "background_color": "#050505",
   "orientation": "portrait",
-  "description": "Smart AI-powered MPSC Study Operating System."
+  "description": "Smart AI-powered SSC CGL 2027 Study Operating System."
 }

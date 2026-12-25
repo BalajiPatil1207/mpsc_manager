@@ -5,14 +5,26 @@ import toast from 'react-hot-toast';
 import MicroSyllabusChecklist from '../components/MicroSyllabusChecklist';
 import FocusTimerModal from '../components/FocusTimerModal';
 import SrsReviewModal from '../components/SrsReviewModal';
+import {
+  CGL_PHASES,
+  CGL_STRICT_RULES,
+  CGL_START_DATE,
+  CGL_DAILY_HOURS_TARGET,
+  SCHEDULE_GROUPS,
+  getCurrentCglPhase
+} from '../utils/deficitTracker';
 
 const StudyPlanner = ({ user }) => {
-  const [activeTab, setActiveTab] = useState('checklist'); // 'checklist' | 'ai_plan'
-  const [profiles, setProfiles] = useState([]);
-  const [exam, setExam] = useState('');
-  const [date, setDate] = useState('');
-  const [hours, setHours] = useState(6);
+  const [activeTab, setActiveTab] = useState('checklist'); // 'checklist' | 'roadmap' | 'ai_plan'
+  const [profiles, setProfiles] = useState([
+    { id: 'ssc_cgl_tier1', name: 'SSC CGL 2027 - Tier I', syllabus_key: 'SSC_CGL_TIER1' },
+    { id: 'ssc_cgl_tier2', name: 'SSC CGL 2027 - Tier II', syllabus_key: 'SSC_CGL_TIER2' }
+  ]);
+  const [exam, setExam] = useState('SSC_CGL_TIER1');
+  const [date, setDate] = useState('2027-09-01');
+  const [hours, setHours] = useState(8);
   const [planGenerated, setPlanGenerated] = useState(false);
+  const activePhase = getCurrentCglPhase();
 
   // Focus & SRS Modals state
   const [focusTask, setFocusTask] = useState(null);
@@ -90,11 +102,11 @@ const StudyPlanner = ({ user }) => {
       {/* Top Header & Mode Navigation */}
       <div className="flex-row justify-between align-center" style={{ flexWrap: 'wrap', gap: '16px' }}>
         <div className="flex-col gap-1">
-          <h1 className="heading-gradient" style={{ fontSize: '2.5rem', margin: 0 }}>
-            MPSC 2027 Syllabus & Planner
+          <h1 className="heading-gradient" style={{ fontSize: '2.3rem', margin: 0 }}>
+            SSC CGL 2027 Syllabus & Planner
           </h1>
           <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-            सूक्ष्म अभ्यासक्रम ट्रॅकर व AI आधारित 120-दिवसीय मास्टर नियोजन
+            सुरुवात: {CGL_START_DATE} • दैनिक लक्ष्य: {CGL_DAILY_HOURS_TARGET} • Tier-I व Tier-II मायक्रो-अभ्यासक्रम + ४-टप्पा रोडमॅप
           </p>
         </div>
 
@@ -105,16 +117,17 @@ const StudyPlanner = ({ user }) => {
           border: '1px solid var(--border-color)',
           borderRadius: '14px',
           padding: '4px',
-          gap: '4px'
+          gap: '4px',
+          flexWrap: 'wrap'
         }}>
           <button 
             onClick={() => setActiveTab('checklist')}
             style={{
-              padding: '10px 18px',
+              padding: '10px 16px',
               borderRadius: '10px',
               border: 'none',
               fontWeight: 700,
-              fontSize: '0.9rem',
+              fontSize: '0.88rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -128,13 +141,33 @@ const StudyPlanner = ({ user }) => {
           </button>
 
           <button 
-            onClick={() => setActiveTab('ai_plan')}
+            onClick={() => setActiveTab('roadmap')}
             style={{
-              padding: '10px 18px',
+              padding: '10px 16px',
               borderRadius: '10px',
               border: 'none',
               fontWeight: 700,
-              fontSize: '0.9rem',
+              fontSize: '0.88rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              background: activeTab === 'roadmap' ? 'var(--accent-primary)' : 'transparent',
+              color: activeTab === 'roadmap' ? '#fff' : 'var(--text-muted)',
+              transition: 'all 0.2s'
+            }}
+          >
+            <FiCalendar size={16} /> ४-टप्पा रोडमॅप व वेळापत्रक
+          </button>
+
+          <button 
+            onClick={() => setActiveTab('ai_plan')}
+            style={{
+              padding: '10px 16px',
+              borderRadius: '10px',
+              border: 'none',
+              fontWeight: 700,
+              fontSize: '0.88rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -144,7 +177,7 @@ const StudyPlanner = ({ user }) => {
               transition: 'all 0.2s'
             }}
           >
-            <FiCpu size={16} /> AI 120-Day मास्टर प्लॅन
+            <FiCpu size={16} /> AI मास्टर प्लॅन
           </button>
         </div>
       </div>
@@ -155,6 +188,99 @@ const StudyPlanner = ({ user }) => {
           onStartFocus={handleStartFocusFromSyllabus}
           onOpenSrs={() => setIsSrsModalOpen(true)}
         />
+      ) : activeTab === 'roadmap' ? (
+        <div className="flex-col gap-6">
+          {/* Daily Timetable Mon-Sat & Sunday */}
+          <div className="dashboard-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+            <div className="glass-panel" style={{ padding: '24px' }}>
+              <h2 style={{ fontSize: '1.2rem', marginBottom: '4px' }}>📅 सोमवार ते शनिवार ({CGL_DAILY_HOURS_TARGET})</h2>
+              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
+                Adda247 बॅच लेक्चर्स (1.25x) + Active Revision + PYQs + 1-7-21 नियम + Error Log
+              </p>
+              <div className="flex-col gap-3">
+                {SCHEDULE_GROUPS.A.tasks.map(t => (
+                  <div key={t.id} className="glass-card" style={{ padding: '14px', borderLeft: '4px solid #3b82f6' }}>
+                    <div className="flex-row justify-between align-center" style={{ gap: '8px', marginBottom: '4px' }}>
+                      <strong style={{ fontSize: '0.92rem' }}>{t.title}</strong>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent-primary)', whiteSpace: 'nowrap' }}>⏱️ {t.durationLabel || t.duration}</span>
+                    </div>
+                    <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t.studyType}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex-col gap-4">
+              <div className="glass-panel" style={{ padding: '24px' }}>
+                <h2 style={{ fontSize: '1.2rem', marginBottom: '4px' }}>🟣 रविवार नियोजन</h2>
+                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
+                  उजळणी, मॉक टेस्ट आणि कमाल १ तास बॅकलॉग मर्यादा
+                </p>
+                <div className="flex-col gap-3">
+                  {SCHEDULE_GROUPS.C.tasks.map(t => (
+                    <div key={t.id} className="glass-card" style={{ padding: '14px', borderLeft: '4px solid #a855f7' }}>
+                      <div className="flex-row justify-between align-center" style={{ gap: '8px', marginBottom: '4px' }}>
+                        <strong style={{ fontSize: '0.92rem' }}>{t.title}</strong>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#a855f7', whiteSpace: 'nowrap' }}>⏱️ {t.durationLabel || t.duration}</span>
+                      </div>
+                      <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t.studyType}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="glass-card" style={{ padding: '20px', background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.35)' }}>
+                <h3 style={{ fontSize: '1rem', color: '#f59e0b', margin: '0 0 10px' }}>⚠️ काटेकोर नियम (Strict Rules)</h3>
+                <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  {CGL_STRICT_RULES.map((rule, i) => (
+                    <li key={i}>{rule}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          {/* 4 Phases */}
+          <div className="glass-panel" style={{ padding: '24px' }}>
+            <h2 style={{ fontSize: '1.25rem', marginBottom: '16px' }}>🗺️ टप्प्यानुसार परीक्षा नियोजन (SSC CGL 2027)</h2>
+            <div className="flex-col gap-3">
+              {CGL_PHASES.map(p => {
+                const isCurrent = p.id === activePhase.id;
+                return (
+                  <div
+                    key={p.id}
+                    className="glass-card"
+                    style={{
+                      padding: '18px',
+                      borderLeft: `5px solid ${p.color}`,
+                      background: isCurrent ? `${p.color}14` : 'var(--glass-bg)'
+                    }}
+                  >
+                    <div className="flex-row justify-between align-center" style={{ flexWrap: 'wrap', gap: '8px', marginBottom: '6px' }}>
+                      <strong style={{ fontSize: '1.05rem', color: 'var(--text-primary)' }}>{p.phase}</strong>
+                      <span style={{
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        padding: '3px 10px',
+                        borderRadius: '8px',
+                        background: isCurrent ? p.color : 'rgba(255,255,255,0.06)',
+                        color: isCurrent ? '#fff' : 'var(--text-muted)'
+                      }}>
+                        {isCurrent ? '● सध्या सक्रिय' : p.window}
+                      </span>
+                    </div>
+                    <p style={{ margin: '0 0 8px', fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                      🎯 <strong>दैनिक लक्ष्य:</strong> {p.dailyTarget}
+                    </p>
+                    <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                      💻 <strong>कॉम्प्युटर आणि DEST:</strong> {p.computerDest}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="dashboard-grid" style={{ gridTemplateColumns: '1fr 2fr' }}>
           {/* Setup Engine */}

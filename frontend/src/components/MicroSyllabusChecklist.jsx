@@ -15,25 +15,35 @@ import { playSound } from '../utils/sound';
 import toast from 'react-hot-toast';
 
 const SUBJECT_ICONS = {
+  'मात्रात्मक अभियोग्यता': '📐',
+  'पेपर I: गणितीय क्षमता': '📐',
+  'सामान्य बुद्धिमत्ता और तर्क': '🧠',
+  'पेपर I: तर्कशक्ति': '🧠',
+  'English Comprehension': '🔤',
+  'पेपर I: English Language & Comprehension': '🔤',
+  'भारतीय राजव्यवस्था': '🏛️',
+  'पेपर I: सामान्य जागरूकता': '🌐',
   'इतिहास': '📜',
   'भूगोल': '🌍',
-  'भारतीय राज्यव्यवस्था': '🏛️',
-  'राज्यव्यवस्था': '🏛️',
-  'अर्थव्यवस्था': '💰',
   'सामान्य विज्ञान': '🔬',
-  'पर्यावरण': '🌱',
-  'अंकगणित': '📐',
-  'बुद्धिमत्ता': '🧠',
+  'अर्थव्यवस्था': '💰',
+  'स्टैटिक जीके और समसामयिकी': '📰',
+  'कंप्यूटर ज्ञान मॉड्यूल': '💻',
+  'डेटा एंट्री स्पीड टेस्ट (DEST)': '⌨️',
   'चालू घडामोडी': '📰',
-  'मराठी व्याकरण': '📖',
-  'इंग्रजी व्याकरण': '🔤'
+  'अंकगणित': '📐',
+  'बुद्धिमत्ता': '🧠'
 };
 
 const MicroSyllabusChecklist = ({ onStartFocus, onOpenSrs }) => {
-  const [examKey, setExamKey] = useState('MPSC_RAJYASEVA');
+  const [examKey, setExamKey] = useState('SSC_CGL_TIER1');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'studied', 'pending', 'revised'
-  const [expandedSubjects, setExpandedSubjects] = useState({ 'भारतीय राज्यव्यवस्था': true, 'भूगोल': true });
+  const [expandedSubjects, setExpandedSubjects] = useState({
+    'मात्रात्मक अभियोग्यता': true,
+    'भारतीय राजव्यवस्था': true,
+    'English Comprehension': true
+  });
   const [progress, setProgress] = useState(() => getMicroSyllabusProgress());
 
   const syllabus = useMemo(() => getMicroSyllabusData(examKey), [examKey]);
@@ -101,7 +111,7 @@ const MicroSyllabusChecklist = ({ onStartFocus, onOpenSrs }) => {
           <div className="flex-col gap-1">
             <div className="flex-row gap-2 align-center">
               <span style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                📑 MPSC 2027 मायक्रो-अभ्यासक्रम ट्रॅकर
+                📑 SSC CGL 2027 मायक्रो-अभ्यासक्रम ट्रॅकर
               </span>
               <span style={{
                 fontSize: '0.75rem',
@@ -112,11 +122,11 @@ const MicroSyllabusChecklist = ({ onStartFocus, onOpenSrs }) => {
                 color: 'var(--accent-primary)',
                 border: '1px solid var(--accent-primary)'
               }}>
-                Official Micro Syllabus
+                Tier-I & Tier-II
               </span>
             </div>
             <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-              प्रत्येक विषयातील सूक्ष्म घटकांचे ट्रॅकिंग, थेट Focus Timer व Spaced Repetition जोडणी.
+              अंकगणित, उन्नत गणित, तर्कशक्ति, English, GA (Polity 18 विषय + History + Geo + Science + Eco + Static GK), Computer व DEST ट्रॅकिंग.
             </p>
           </div>
 
@@ -129,7 +139,7 @@ const MicroSyllabusChecklist = ({ onStartFocus, onOpenSrs }) => {
             border: '1px solid var(--border-color)'
           }}>
             <button 
-              onClick={() => setExamKey('MPSC_RAJYASEVA')}
+              onClick={() => setExamKey('SSC_CGL_TIER1')}
               style={{
                 padding: '8px 16px',
                 borderRadius: '8px',
@@ -137,15 +147,15 @@ const MicroSyllabusChecklist = ({ onStartFocus, onOpenSrs }) => {
                 fontWeight: 700,
                 fontSize: '0.85rem',
                 cursor: 'pointer',
-                background: examKey === 'MPSC_RAJYASEVA' ? 'var(--accent-primary)' : 'transparent',
-                color: examKey === 'MPSC_RAJYASEVA' ? '#fff' : 'var(--text-muted)',
+                background: examKey === 'SSC_CGL_TIER1' ? 'var(--accent-primary)' : 'transparent',
+                color: examKey === 'SSC_CGL_TIER1' ? '#fff' : 'var(--text-muted)',
                 transition: 'all 0.2s'
               }}
             >
-              MPSC राजसेवा (Rajyaseva 2027)
+              SSC CGL Tier-I (मुख्य)
             </button>
             <button 
-              onClick={() => setExamKey('TALATHI_GROUP_C')}
+              onClick={() => setExamKey('SSC_CGL_TIER2')}
               style={{
                 padding: '8px 16px',
                 borderRadius: '8px',
@@ -153,12 +163,12 @@ const MicroSyllabusChecklist = ({ onStartFocus, onOpenSrs }) => {
                 fontWeight: 700,
                 fontSize: '0.85rem',
                 cursor: 'pointer',
-                background: examKey === 'TALATHI_GROUP_C' ? 'var(--accent-primary)' : 'transparent',
-                color: examKey === 'TALATHI_GROUP_C' ? '#fff' : 'var(--text-muted)',
+                background: examKey === 'SSC_CGL_TIER2' ? 'var(--accent-primary)' : 'transparent',
+                color: examKey === 'SSC_CGL_TIER2' ? '#fff' : 'var(--text-muted)',
                 transition: 'all 0.2s'
               }}
             >
-              तलाठी व गट-क (Group-C)
+              Tier-II + Computer + DEST
             </button>
           </div>
         </div>
@@ -224,7 +234,7 @@ const MicroSyllabusChecklist = ({ onStartFocus, onOpenSrs }) => {
           <FiSearch color="var(--text-muted)" size={18} />
           <input 
             type="text" 
-            placeholder="घटक शोधा (उदा. मूलभूत अधिकार, सह्याद्री, RBI, हडप्पा, प्रकाश...)" 
+            placeholder="घटक शोधा (उदा. प्रतिशत, बीजगणित, कोडिंग, Synonyms, मूल अधिकार, 1857, MS Office...)" 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{

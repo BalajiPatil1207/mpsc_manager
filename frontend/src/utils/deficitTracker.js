@@ -7,42 +7,145 @@ export const DAILY_COMPLETION_BONUS = 50;
 export const MISSED_DAY_PENALTY = 50; // XP deducted when zero study done on a day
 export const MISSED_TASK_PENALTY = 10; // XP deducted per incomplete task
 
-// 🎯 MPSC 3+3 Alternate Day Study Schedule Definition
+// 🎯 SSC CGL 2027 Official Timetable, Phases & Strict Rules
+export const CGL_START_DATE = '2026-12-26';
+export const CGL_TARGET_YEAR = 2027;
+export const CGL_DAILY_HOURS_TARGET = '7-9 तास';
+
+export const CGL_PHASES = [
+  {
+    id: 'phase_1',
+    phase: 'टप्पा 1: पाया (जाने-मार्च 2027)',
+    shortTitle: 'पाया (Foundation)',
+    window: 'जाने – मार्च 2027',
+    startDate: '2026-12-26',
+    endDate: '2027-03-31',
+    dailyTarget: 'बॅचमधून मूलभूत संकल्पना + GK/GS 3 महिन्यांच्या नोट्स व उजळणी (Polity चे 18 विषय + आधुनिक इतिहास -> भूगोल + विज्ञान -> अर्थशास्त्र + स्टॅटिक/चालू घडामोडी)',
+    computerDest: 'वेगळे दैनिक तास देऊ नका; PYQ/MCQ मध्ये आल्यास फक्त नोंदवा',
+    color: '#3b82f6'
+  },
+  {
+    id: 'phase_2',
+    phase: 'टप्पा 2: खोली आणि PYQs (एप्रिल-जून 2027)',
+    shortTitle: 'खोली आणि PYQs',
+    window: 'एप्रिल – जून 2027',
+    startDate: '2027-04-01',
+    endDate: '2027-06-30',
+    dailyTarget: 'Advance Maths व उर्वरित अभ्यासक्रम पूर्ण, विषयनिहाय PYQs, विभागनिहाय चाचण्या, नवीन लांब GK नोट्स बंद',
+    computerDest: 'ऐच्छिक मासिक हलकी तपासणी',
+    color: '#10b981'
+  },
+  {
+    id: 'phase_3',
+    phase: 'टप्पा 3: वेग आणि मॉक्स (जुलै 2027 - Tier-I पर्यंत)',
+    shortTitle: 'वेग आणि मॉक्स',
+    window: 'जुलै 2027 – Tier-I पर्यंत',
+    startDate: '2027-07-01',
+    endDate: '2027-09-30',
+    dailyTarget: 'आठवड्यातून 2-3 पूर्ण मॉक्स, Error Log सराव, 6-9 महिन्यांच्या चालू घडामोडी, कमकुवत भागांची उजळणी',
+    computerDest: 'Tier-I नंतरसाठी पुढे ढकललेले',
+    color: '#f59e0b'
+  },
+  {
+    id: 'phase_4',
+    phase: 'टप्पा 4: Tier-I नंतर (Tier-II अंतिम तयारी)',
+    shortTitle: 'Tier-II अंतिम तयारी',
+    window: 'Tier-I नंतर',
+    startDate: '2027-10-01',
+    endDate: '2027-12-31',
+    dailyTarget: 'Tier-II Paper-I मॉक्स + कॉम्प्युटर ज्ञान (CPU/मेमरी, OS, MS Office, नेटवर्किंग, सायबर सुरक्षा) + DEST टायपिंग (रोज 15-20 मि.)',
+    computerDest: 'सक्रिय प्राधान्य',
+    color: '#a855f7'
+  }
+];
+
+export const CGL_STRICT_RULES = [
+  'Polity/GK नोट्स संक्षिप्त आणि PYQ-आधारित ठेवा (MPSC सारख्या अतिखोल मजकुराऐवजी)',
+  '1-7-21 उजळणी नियम वापरा आणि मॉक मधील नोंदींसाठी 30% जागा रिकामी ठेवा',
+  'संकल्पना स्पष्टीकरण, Error Log निदान आणि कस्टम PYQ संचांसाठी AI वापरा'
+];
+
+export const getCurrentCglPhase = (dateInput = new Date()) => {
+  const d = typeof dateInput === 'string' ? parseDateString(dateInput) : new Date(dateInput);
+  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  if (iso < '2027-04-01') return CGL_PHASES[0];
+  if (iso < '2027-07-01') return CGL_PHASES[1];
+  if (iso < '2027-10-01') return CGL_PHASES[2];
+  return CGL_PHASES[3];
+};
+
+// 🎯 SSC CGL 2027 Daily Study Schedule Definition (Mon–Sat: 7-9 hrs | Sunday: Mock + Backlog Cap)
 export const SCHEDULE_GROUPS = {
   A: {
     key: 'A',
-    name: "गट 'अ' (Day A)",
-    daysLabel: 'सोमवार, बुधवार, शुक्रवार',
-    days: [1, 3, 5],
+    name: 'सोमवार ते शनिवार (SSC CGL 7-9 तास)',
+    daysLabel: 'सोमवार ते शनिवार',
+    days: [1, 2, 3, 4, 5, 6],
     tasks: [
-      { id: 'gk_pol', title: '🏛️ भारतीय राज्यव्यवस्था (Polity)', duration: '2 hr', subject: 'Polity', studyType: 'संकल्पनात्मक + पाठांतर' },
-      { id: 'gk_his', title: '📜 इतिहास (History)', duration: '2 hr', subject: 'History', studyType: 'नोट्स रिव्हिजन' },
-      { id: 'gk_ca', title: '📰 चालू घडामोडी (Current Affairs)', duration: '1 hr', subject: 'Current Affairs', studyType: 'ताज्या घडामोडी' },
-      { id: 'csat_maths_reasoning', title: '📐 अंकगणित व बुद्धिमत्ता (CSAT Daily)', duration: '1.5 hr', subject: 'CSAT', studyType: 'दररोजचे २०-२५ प्रश्न सराव' }
-    ]
-  },
-  B: {
-    key: 'B',
-    name: "गट 'ब' (Day B)",
-    daysLabel: 'मंगळवार, गुरुवार, शनिवार',
-    days: [2, 4, 6],
-    tasks: [
-      { id: 'gk_geo', title: '🌍 भूगोल व पर्यावरण (Geography)', duration: '2 hr', subject: 'Geography', studyType: 'नकाशे व फॅक्ट्स' },
-      { id: 'gk_sci', title: '🔬 सामान्य विज्ञान (General Science)', duration: '2 hr', subject: 'Science', studyType: 'फॉर्म्युले, Bio/Phy संकल्पना' },
-      { id: 'gk_eco', title: '💰 भारतीय अर्थव्यवस्था (Economics)', duration: '1.5 hr', subject: 'Economics', studyType: 'संकल्पना + चालू बजेट/योजना' },
-      { id: 'csat_maths_reasoning', title: '📐 अंकगणित व बुद्धिमत्ता (CSAT Daily)', duration: '1.5 hr', subject: 'CSAT', studyType: 'दररोजचे २०-२५ प्रश्न सराव' }
+      {
+        id: 'cgl_lectures',
+        title: '🎥 बॅच लेक्चर्स (Adda247)',
+        duration: '4 hr',
+        durationLabel: '3.5-4.5 तास',
+        subject: 'Adda247 Batch',
+        studyType: 'रोजचे 3 लेक्चर्स (रेकॉर्डेड असल्यास 1.25x वर; फक्त संक्षिप्त नोट्स)'
+      },
+      {
+        id: 'cgl_active_rev',
+        title: '⚡ त्वरित सक्रिय उजळणी (Active Revision)',
+        duration: '1 hr',
+        durationLabel: '1 तास',
+        subject: 'Active Revision',
+        studyType: 'त्याच दिवशी शिकलेले नियम, सूत्रे उजळा आणि 2-3 उदाहरणे स्वतः सोडवा'
+      },
+      {
+        id: 'cgl_math_reason',
+        title: '📐 गणित आणि तर्कशास्त्र सराव',
+        duration: '1.5 hr',
+        durationLabel: '1.5 तास',
+        subject: 'Quant & Reasoning',
+        studyType: 'लेक्चरमधील प्रकारांवर आधारित वेळेच्या मर्यादेत PYQs (गणित 20-30 प्रश्न, तर्कशास्त्र 15-25 प्रश्न)'
+      },
+      {
+        id: 'cgl_eng_gk',
+        title: '🔤 इंग्रजी + GK/GS नोट्स आणि उजळणी',
+        duration: '1.75 hr',
+        durationLabel: '1.5-2 तास',
+        subject: 'English & GK/GS',
+        studyType: 'इंग्रजी शब्दसंग्रह/व्याकरण/RC (45 मि.) + GK/GS बुलेट नोट्स, 1-7-21 उजळणी, 15-20 PYQs (60-75 मि.)'
+      },
+      {
+        id: 'cgl_error_log',
+        title: '📕 Error Log समारोप',
+        duration: '20 min',
+        durationLabel: '15-20 मिनिटे',
+        subject: 'Error Log',
+        studyType: '2-3 चुका मूळ कारणासह नोंदवा (संकल्पना, शब्दांचा अर्थ किंवा घाई)'
+      }
     ]
   },
   C: {
     key: 'C',
-    name: 'रविवार (Sunday Consolidation Day)',
+    name: 'रविवार नियोजन (मॉक व बॅकलॉग मर्यादा)',
     daysLabel: 'रविवार',
     days: [0],
     tasks: [
-      { id: 'srs_weekly_review', title: '⚡ संपूर्ण आठवड्याची रिव्हिजन (SRS Flashcards)', duration: '2 hr', subject: 'Revision', studyType: 'नवीन काहीही वाचायचे नाही! आठवडा उजळणी' },
-      { id: 'sunday_mega_mock', title: '📋 १ फुल मॉक टेस्ट (100 Qs / 100 Marks)', duration: '1.5 hr', subject: 'Mock Test', studyType: 'परीक्षा हॉल वेळेत प्रत्यक्ष सराव' },
-      { id: 'mistake_book_audit', title: '📖 मिस्टेक बुक ॲनालिसिस व त्रुटी सुधारणा', duration: '1.5 hr', subject: 'Mistakes', studyType: 'चुकलेल्या प्रश्नांचे सखोल विश्लेषण' },
-      { id: 'backlog_recovery', title: '🎯 आठवड्याचा बॅकलॉग भरून काढणे', duration: '1 hr', subject: 'Backlog', studyType: 'आठवड्याची अभ्यास तूट भरून काढणे' }
+      {
+        id: 'cgl_sun_mock',
+        title: '📋 उजळणी आणि मॉक टेस्ट',
+        duration: '2.5 hr',
+        durationLabel: '2-3 तास',
+        subject: 'Mock Test',
+        studyType: 'पूर्ण/विभागनिहाय चाचणी + Error Log अद्यतन + साप्ताहिक चालू घडामोडी'
+      },
+      {
+        id: 'cgl_sun_backlog',
+        title: '🎯 बॅकलॉग मर्यादा',
+        duration: '1 hr',
+        durationLabel: 'कमाल 1 तास',
+        subject: 'Backlog',
+        studyType: 'फक्त मर्यादेत राहिलेले लेक्चर्स/नोट्स पूर्ण करा'
+      }
     ]
   }
 };
@@ -63,19 +166,18 @@ export const getScheduleForDate = (dateInput) => {
   const day = target.getDay();
 
   if (day === 0) return SCHEDULE_GROUPS.C;
-  if (day === 1 || day === 3 || day === 5) return SCHEDULE_GROUPS.A;
-  return SCHEDULE_GROUPS.B;
+  return SCHEDULE_GROUPS.A;
 };
 
 export const parseDurationMinutes = (durationStr = '') => {
   if (!durationStr) return 30;
   const str = durationStr.toString().toLowerCase();
-  if (str.includes('hr')) {
-    const val = parseFloat(str.replace('hr', '').trim()) || 1;
+  if (str.includes('hr') || str.includes('तास')) {
+    const val = parseFloat(str.replace(/hr|तास/g, '').trim()) || 1;
     return Math.round(val * 60);
   }
-  if (str.includes('min')) {
-    return parseInt(str.replace('min', '').trim(), 10) || 30;
+  if (str.includes('min') || str.includes('मि')) {
+    return parseInt(str.replace(/min|मिनिटे|मि\./g, '').trim(), 10) || 30;
   }
   return 30;
 };
@@ -314,7 +416,7 @@ export const processDayRollover = ({
   if (dayGap > 1) {
     const gapDaysCount = dayGap - 1;
     const gapPenalty = gapDaysCount * MISSED_DAY_PENALTY;
-    const gapMissedHrs = parseFloat((gapDaysCount * 6.5).toFixed(1)); // 6.5 hrs/day in alternate schedule
+    const gapMissedHrs = parseFloat((gapDaysCount * 8.0).toFixed(1)); // 7-9 hrs/day target (avg 8h)
 
     totalXpDeducted += gapPenalty;
     totalMissedHours += gapMissedHrs;
@@ -325,9 +427,9 @@ export const processDayRollover = ({
       type: 'absent_days',
       xpDeducted: gapPenalty,
       missedHours: gapMissedHrs,
-      missedTasksCount: gapDaysCount * 4,
+      missedTasksCount: gapDaysCount * 5,
       reason: `मागील ${gapDaysCount} दिवस अभ्यास झाला नाही (Absent Days)`,
-      details: `प्रत्येक दिवसासाठी -५० XP व ६.५ तास तूट`
+      details: `प्रत्येक दिवसासाठी -५० XP व ८ तास तूट`
     });
   }
 
@@ -360,7 +462,7 @@ export const processDayRollover = ({
     }
   });
 
-  // Generate clean reset tasks for the new day based on the 3+3 Alternate Schedule!
+  // Generate clean reset tasks for the new day based on SSC CGL 2027 Timetable!
   const targetSchedule = getScheduleForDate(todayDateStr);
   const resetTasks = targetSchedule.tasks.map(t => {
     const nextTitle = getTitleForTask ? getTitleForTask(t.id, newIndexes[t.id] || 0) : t.title;
@@ -368,6 +470,7 @@ export const processDayRollover = ({
       id: t.id,
       title: nextTitle || t.title,
       duration: t.duration,
+      durationLabel: t.durationLabel,
       subject: t.subject,
       studyType: t.studyType,
       completed: false

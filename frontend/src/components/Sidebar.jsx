@@ -18,11 +18,11 @@ const Sidebar = ({ user, isOpen, closeSidebar, onSync, isSyncing }) => {
   useEffect(() => {
     const fetchAiCoachOptions = async () => {
       try {
-        const payload = { weakTopics: ['Geography (Physical)', 'Trigonometry'], mockScore: 72 };
+        const payload = { weakTopics: ['Advanced Maths (Geometry)', 'English Vocab & Idioms'], mockScore: 132 };
         const res = await axios.post('https://mpsc-manager.onrender.com/api/ai/coach', payload);
         if (res.data.success) setAiAdvice(res.data.advice);
       } catch (err) {
-        setAiAdvice("Focus on your weak topics like Geography today. You can do this!");
+        setAiAdvice("Follow 1-7-21 revision & solve timed PYQs for Quant + Reasoning today!");
       } finally {
         setLoadingAdvice(false);
       }
@@ -55,7 +55,7 @@ const Sidebar = ({ user, isOpen, closeSidebar, onSync, isSyncing }) => {
     { name: 'Practice & PYQ', path: '/practice', icon: <FiBookOpen /> },
     { name: 'Mock Tests', path: '/mock', icon: <FiTarget /> },
     { name: 'Analytics', path: '/analytics', icon: <FiActivity /> },
-    { name: 'Mistake Book', path: '/mistakes', icon: <FiAward /> },
+    { name: 'Mistake Book (Error Log)', path: '/mistakes', icon: <FiAward /> },
     { name: 'Custom Test Tool', path: '/test-maker', icon: <FiSettings /> },
   ];
 
@@ -74,8 +74,8 @@ const Sidebar = ({ user, isOpen, closeSidebar, onSync, isSyncing }) => {
               <FiTarget size={24} />
             </div>
             <div>
-              <h2 style={{ fontSize: '1.25rem', margin: 0 }}>Study OS</h2>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Pro Environment</span>
+              <h2 style={{ fontSize: '1.25rem', margin: 0 }}>CGLPrep OS</h2>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>SSC CGL 2027</span>
             </div>
           </div>
           <button onClick={closeSidebar} className="btn" style={{ background: 'transparent', border: 'none', padding: '8px', color: 'var(--text-secondary)' }} title="Close Sidebar">

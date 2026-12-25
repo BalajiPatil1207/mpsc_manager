@@ -10,87 +10,87 @@ import { CORE_MPSC_SUBJECTS, getSubjectXp } from '../utils/xpTracker';
 import EditQuestionModal from '../components/EditQuestionModal';
 import { saveTestOverride, updateTestInAllCaches, updateMistakeBookOnQuestionEdit, updateMistakeBookMetaOnTestEdit } from './TakeTest';
 
-// Master catalog of MPSC PYQ Drills across core subjects
+// Master catalog of SSC CGL 2027 PYQ Drills across core subjects
 const MPSC_PYQ_CATALOG = [
   {
-    id: 'polity_const_drill',
-    title: 'MPSC राज्यघटना: घटनादुरुस्ती व मूलभूत हक्क',
-    subject: 'भारतीय राज्यव्यवस्था',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    meta: '15 प्रश्न • MPSC राज्यघटना PYQs',
-    badge: 'MPSC +1/-0.25'
+    id: 'cgl_quant_arith',
+    title: 'SSC CGL अंकगणित: प्रतिशत, अनुपात, लाभ-हानि व ब्याज PYQs',
+    subject: 'मात्रात्मक अभियोग्यता',
+    questionCount: 25,
+    timeLimit: 20,
+    markingScheme: 'mpsc_rajyaseva',
+    meta: '25 प्रश्न • Arithmetic PYQs',
+    badge: 'CGL Tier-I +2/-0.5'
   },
   {
-    id: 'geo_mh_rivers',
-    title: 'महाराष्ट्र भूगोल: सह्याद्री, नद्या व हवामान',
-    subject: 'भूगोल',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    meta: '15 प्रश्न • महाराष्ट्र प्राकृतिक भूगोल',
-    badge: 'MPSC +1/-0.25'
+    id: 'cgl_quant_adv',
+    title: 'SSC CGL उन्नत गणित: बीजगणित, ज्यामिति, क्षेत्रमिति व त्रिकोणमिति',
+    subject: 'मात्रात्मक अभियोग्यता',
+    questionCount: 25,
+    timeLimit: 25,
+    markingScheme: 'mpsc_rajyaseva',
+    meta: '25 प्रश्न • Advance Maths PYQs',
+    badge: 'CGL Tier-I +2/-0.5'
   },
   {
-    id: 'his_reformers',
-    title: 'आधुनिक इतिहास: १८५७ चा उठाव व समाजसुधारक',
+    id: 'cgl_reasoning_core',
+    title: 'SSC CGL तर्कशक्ति: श्रृंखला, कोडिंग, न्यायवाक्य व वेन आरेख',
+    subject: 'सामान्य बुद्धिमत्ता और तर्क',
+    questionCount: 25,
+    timeLimit: 18,
+    markingScheme: 'mpsc_rajyaseva',
+    meta: '25 प्रश्न • Reasoning PYQs',
+    badge: 'CGL Tier-I +2/-0.5'
+  },
+  {
+    id: 'cgl_english_vocab_grammar',
+    title: 'SSC CGL English: Vocab, Error Spotting, Voice & Cloze Test',
+    subject: 'English Comprehension',
+    questionCount: 25,
+    timeLimit: 15,
+    markingScheme: 'mpsc_rajyaseva',
+    meta: '25 प्रश्न • English PYQs',
+    badge: 'CGL Tier-I +2/-0.5'
+  },
+  {
+    id: 'cgl_ga_polity',
+    title: 'भारतीय राजव्यवस्था: 18 मुख्य विषय व प्रमुख अनुच्छेद PYQs',
+    subject: 'भारतीय राजव्यवस्था',
+    questionCount: 20,
+    timeLimit: 12,
+    markingScheme: 'mpsc_rajyaseva',
+    meta: '20 प्रश्न • Polity PYQs',
+    badge: 'CGL Tier-I +2/-0.5'
+  },
+  {
+    id: 'cgl_ga_history',
+    title: 'इतिहास: प्राचीन, मध्यकालीन व आधुनिक राष्ट्रीय आंदोलन',
     subject: 'इतिहास',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    meta: '15 प्रश्न • आधुनिक भारताचा इतिहास',
-    badge: 'MPSC +1/-0.25'
+    questionCount: 20,
+    timeLimit: 12,
+    markingScheme: 'mpsc_rajyaseva',
+    meta: '20 प्रश्न • History PYQs',
+    badge: 'CGL Tier-I +2/-0.5'
   },
   {
-    id: 'econ_rbi_budget',
-    title: 'अर्थव्यवस्था: RBI धोरणे, दारिद्र्य व पंचवार्षिक योजना',
-    subject: 'अर्थव्यवस्था',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    meta: '15 प्रश्न • भारतीय अर्थव्यवस्था PYQs',
-    badge: 'MPSC +1/-0.25'
-  },
-  {
-    id: 'sci_physics_bio',
-    title: 'सामान्य विज्ञान: भौतिकशास्त्र व जीवशास्त्र संकल्पना',
+    id: 'cgl_ga_geo_sci',
+    title: 'भूगोल व विज्ञान: नदियाँ, उद्यान, भौतिकी, रसायन व जीवविज्ञान',
     subject: 'सामान्य विज्ञान',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    meta: '15 प्रश्न • सामान्य विज्ञान सराव संच',
-    badge: 'MPSC +1/-0.25'
+    questionCount: 20,
+    timeLimit: 12,
+    markingScheme: 'mpsc_rajyaseva',
+    meta: '20 प्रश्न • Geo & Science PYQs',
+    badge: 'CGL Tier-I +2/-0.5'
   },
   {
-    id: 'csat_reasoning',
-    title: 'CSAT बुद्धिमत्ता: तर्कक्षमता व वेन आकृत्या संच',
-    subject: 'बुद्धिमत्ता',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    meta: '15 प्रश्न • CSAT Reasoning Practice',
-    badge: 'MPSC +1/-0.25'
-  },
-  {
-    id: 'polity_panchayat',
-    title: 'पंचायत राज: ७३ व ७४ वी घटनादुरुस्ती संच',
-    subject: 'भारतीय राज्यव्यवस्था',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    meta: '15 प्रश्न • पंचायत राज व स्थानिक प्रशासन',
-    badge: 'MPSC +1/-0.25'
-  },
-  {
-    id: 'geo_agri_mineral',
-    title: 'महाराष्ट्र कृषी व खनिजे: वारंवार विचारलेले प्रश्न',
-    subject: 'भूगोल',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    meta: '15 प्रश्न • खनिजे, उद्योग व वाहतूक',
-    badge: 'MPSC +1/-0.25'
+    id: 'cgl_ga_eco_static',
+    title: 'अर्थव्यवस्था, स्टैटिक जीके (नृत्य/पुरस्कार) व समसामयिकी',
+    subject: 'स्टैटिक जीके और समसामयिकी',
+    questionCount: 20,
+    timeLimit: 12,
+    markingScheme: 'mpsc_rajyaseva',
+    meta: '20 प्रश्न • Static GK & Current',
+    badge: 'CGL Tier-I +2/-0.5'
   }
 ];
 

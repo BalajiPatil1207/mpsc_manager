@@ -1,106 +1,104 @@
-// Spaced Repetition System (SRS) Engine for MPSC Aspirants
-// Enhanced SuperMemo-2 (SM-2) Algorithm with Dynamic Ease Factor & Interval Scaling
+// Spaced Repetition System (SRS) Engine for SSC CGL 2027 Aspirants
+// Implements 1-7-21 Active Revision Rule + Enhanced SM-2 Dynamic Ease Factor
 
-export const SRS_INTERVALS_DAYS = [1, 3, 7, 15, 30];
+export const SRS_INTERVALS_DAYS = [1, 7, 21];
 
-// High-Yield MPSC Seed Cards to immediately empower active recall
+// High-Yield SSC CGL 2027 Seed Cards for immediate active recall (1-7-21 rule)
 const DEFAULT_SRS_CARDS = [
   {
-    id: 'srs_seed_pol_1',
-    topicId: 'gk_pol',
-    subject: 'राज्यशास्त्र',
-    title: 'संविधानातील मूलभूत हक्क (कलम १२ ते ३५)',
-    question: 'मूलभूत हक्कातील कलम १४, १९, २१ व ३२ मधील तरतुदी आठवून पहा:',
+    id: 'srs_cgl_pol_1',
+    topicId: 'cgl_eng_gk',
+    subject: 'भारतीय राजव्यवस्था',
+    title: 'भारतीय संविधान: मूल अधिकार, DPSP व प्रमुख संशोधन',
+    question: 'SSC CGL साठी अत्यावश्यक अनुच्छेद (14, 17, 19, 21, 21A, 32) आणि 42/44/73/74/86 वा संशोधन आठवा:',
     keyFacts: [
-      'कलम १४: कायद्यापुढे समानता व कायद्याचे समान संरक्षण (अमेरिकेकडून प्रेरित)',
-      'कलम १९: भाषण, अभिव्यक्ती, सभा, संघटना, संचार, वास्तव्य या ६ स्वातंत्र्यांची हमी',
-      'कलम २१: जीवन व वैयक्तिक स्वातंत्र्याचे रक्षण (Right to Life & Personal Liberty)',
-      'कलम २१A: ६ ते १४ वयोगटातील मुलांना मोफत व सक्तीचे शिक्षण (८६ वी घटनादुरुस्ती २००२)',
-      'कलम ३२: घटनात्मक उपायांचा अधिकार (डॉ. बाबासाहेब आंबेडकर यांनी याला "संविधानाचा आत्मा" म्हटले)'
-    ],
-    stage: 2,
-    repetitions: 1,
-    interval: 3,
-    easeFactor: 2.5,
-    lastReviewedAt: Date.now() - 3 * 24 * 60 * 60 * 1000,
-    dueAt: Date.now() - 1000
-  },
-  {
-    id: 'srs_seed_geo_1',
-    topicId: 'gk_geo',
-    subject: 'महाराष्ट्र भूगोल',
-    title: 'महाराष्ट्रातील प्रमुख शिखरे व घाट',
-    question: 'महाराष्ट्रातील सर्वोच्च शिखरांचा उतरता क्रम व महत्त्वाचे घाट कोणते?',
-    keyFacts: [
-      'कळसूबाई (१६४६ मी) - सर्वोच्च शिखर (अहमदनगर - अकोले तालुका)',
-      'साल्हेर (१५६७ मी) - नाशिक जिल्हा (दुसरे सर्वोच्च शिखर)',
-      'महाबळेश्वर (१४३८ मी) - सातारा जिल्हा',
-      'कसारा (थळ) घाट: मुंबई ते नाशिक महामार्ग जोडतो',
-      'बोर (खंडाळा) घाट: मुंबई ते पुणे महामार्ग जोडतो',
-      'कुंभार्ली घाट: कराड ते चिपळूण मार्ग जोडतो'
+      'अनुच्छेद 14: विधि के समक्ष समानता | अनुच्छेद 17: अस्पृश्यता उन्मूलन | अनुच्छेद 32: संवैधानिक उपचार (रिट्स)',
+      'अनुच्छेद 21A: 6-14 वर्ष मोफत व सक्तीचे शिक्षण (86 वा संशोधन, 2002)',
+      '42 वा संशोधन (1976): प्रस्तावनेत समाजवादी, पंथनिरपेक्ष, अखंडता + मूल कर्तव्ये (स्वर्ण सिंह समिति)',
+      '73 वा व 74 वा संशोधन (1992): पंचायती राज (11वी अनुसूची) व नगरपालिकाएँ (12वी अनुसूची)',
+      '10 वी अनुसूची (52 वा संशोधन, 1985): दल-बदल विरोधी कानून'
     ],
     stage: 1,
     repetitions: 0,
     interval: 1,
     easeFactor: 2.5,
     lastReviewedAt: Date.now() - 1 * 24 * 60 * 60 * 1000,
-    dueAt: Date.now() - 2000
+    dueAt: Date.now() - 1000
   },
   {
-    id: 'srs_seed_his_1',
-    topicId: 'gk_his',
-    subject: 'इतिहास',
-    title: 'महाराष्ट्रातील प्रमुख समाजसुधारक व संस्था',
-    question: 'महात्मा फुले, शाहू महाराज व डॉ. आंबेडकर यांच्या महत्त्वाच्या संस्था व कार्य आठवा:',
+    id: 'srs_cgl_quant_1',
+    topicId: 'cgl_math_reason',
+    subject: 'मात्रात्मक अभियोग्यता',
+    title: 'अंकगणित व उन्नत गणित: मुख्य सूत्रे (Percentage, CI, Algebra)',
+    question: 'Successive % change, 2-year CI-SI difference आणि प्रमुख Algebra identities आठवा:',
     keyFacts: [
-      'महात्मा जोतीराव फुले: सत्यशोधक समाज (२४ सप्टेंबर १८७३, पुणे); भिडे वाड्यात मुलींची पहिली शाळा (१८४८)',
-      'राजर्षी छत्रपती शाहू महाराज: कोल्हापुरात ५०% मागासवर्गीयांना आरक्षण जाहीर (२६ जुलै १९०२); प्राथमिक शिक्षण सक्तीचे (१९१७)',
-      'डॉ. बाबासाहेब आंबेडकर: बहिष्कृत हितकारिणी सभा (१९२४); महाडचा चवदार तळे सत्याग्रह (२० मार्च १९२७); काळाराम मंदिर सत्याग्रह (१९३०)'
+      'Successive % change: a + b + (ab / 100)%',
+      '2 वर्षांसाठी CI - SI = P × (R / 100)²',
+      'a³ + b³ = (a + b)(a² - ab + b²) | a³ + b³ + c³ - 3abc = (a+b+c)(a²+b²+c²-ab-bc-ca)',
+      'जर x + 1/x = k, तर x² + 1/x² = k² - 2 आणि x³ + 1/x³ = k³ - 3k'
     ],
     stage: 2,
     repetitions: 1,
-    interval: 3,
+    interval: 7,
     easeFactor: 2.5,
-    lastReviewedAt: Date.now() - 3 * 24 * 60 * 60 * 1000,
+    lastReviewedAt: Date.now() - 7 * 24 * 60 * 60 * 1000,
+    dueAt: Date.now() - 2000
+  },
+  {
+    id: 'srs_cgl_eng_1',
+    topicId: 'cgl_eng_gk',
+    subject: 'English Comprehension',
+    title: 'English Grammar: Subject-Verb Agreement & High-Yield Idioms',
+    question: 'Neither-Nor नियम, Voice/Narration आणि वारंवार विचारले जाणारे Idioms आठवा:',
+    keyFacts: [
+      'Either...or / Neither...nor: Verb जवळच्या (nearest) subject नुसार येते',
+      'Each, Every, Someone, Nobody: नेहमी Singular verb वापरले जाते',
+      'Break the ice: संभाषण सुरू करून संकोच दूर करणे | Once in a blue moon: क्वचितच घडणारे',
+      'Active to Passive: Object + Helping Verb + V3 + by + Subject'
+    ],
+    stage: 1,
+    repetitions: 0,
+    interval: 1,
+    easeFactor: 2.5,
+    lastReviewedAt: Date.now() - 1 * 24 * 60 * 60 * 1000,
     dueAt: Date.now() - 3000
   },
   {
-    id: 'srs_seed_eco_1',
-    topicId: 'gk_eco',
-    subject: 'अर्थव्यवस्था',
-    title: 'RBI व चलनविषयक धोरण (Monetary Policy)',
-    question: 'RBI ची स्थापना, रेपो रेट व चलनविषयक समिती (MPC) चे स्वरूप काय आहे?',
+    id: 'srs_cgl_his_1',
+    topicId: 'cgl_eng_gk',
+    subject: 'इतिहास',
+    title: 'आधुनिक भारत: 1857 विद्रोह, काँग्रेस व गाँधी युग (PYQ बुलेट्स)',
+    question: 'SSC CGL मध्ये वारंवार येणारी वर्षे आणि चळवळी आठवून पहा:',
     keyFacts: [
-      'RBI स्थापना: १ एप्रिल १९३५ (हिल्टन यंग कमिशनच्या शिफारशीनुसार); राष्ट्रीयीकरण: १ जानेवारी १९४९',
-      'Repo Rate: RBI ज्या दराने व्यापारी बँकांना अल्पमुदतीचे कर्ज देते',
-      'Reverse Repo Rate: व्यापारी बँका ज्या दराने RBI कडे अतिरिक्त पैसे ठेवतात',
-      'Monetary Policy Committee (MPC): ६ सदस्य (३ RBI चे + ३ केंद्र सरकारचे नियुक्त); अध्यक्ष RBI गव्हर्नर असतात'
+      '1857 विद्रोह: मेरठ सुरुवात (10 मे) — प्रमुख नेते: राणी लक्ष्मीबाई, तात्या टोपे, कुंवर सिंह, बेगम हजरत महल',
+      '1885: भारतीय राष्ट्रीय काँग्रेस स्थापना (ए.ओ. ह्यूम; पहिले अध्यक्ष डब्ल्यू.सी. बॅनर्जी, मुंबई)',
+      '1919: रौलेट अ‍ॅक्ट व जालियनवाला बाग | 1920: असहकार आंदोलन | 1930: दांडी मार्च (सविनय अवज्ञा)',
+      '1942: भारत छोडो आंदोलन ("करो या मरो")'
+    ],
+    stage: 3,
+    repetitions: 2,
+    interval: 21,
+    easeFactor: 2.6,
+    lastReviewedAt: Date.now() - 21 * 24 * 60 * 60 * 1000,
+    dueAt: Date.now() - 4000
+  },
+  {
+    id: 'srs_cgl_sci_1',
+    topicId: 'cgl_eng_gk',
+    subject: 'सामान्य विज्ञान',
+    title: 'विज्ञान: SI Units, जीवनसत्त्वे व अम्ल-क्षार (Quick Facts)',
+    question: 'प्रमुख भौतिक मात्रके (SI units) आणि Vitamins चे रासायनिक नाम आठवा:',
+    keyFacts: [
+      'Force: Newton | Work/Energy: Joule | Power: Watt | Pressure: Pascal | Frequency: Hertz',
+      'Vitamin A (Retinol - रातांधळेपणा), B1 (Thiamine - बेरी-बेरी), C (Ascorbic Acid - स्कर्वी)',
+      'Vitamin D (Calciferol - रिकेट्स), E (Tocopherol), K (Phylloquinone - रक्त गोठणे)',
+      'मानव रक्त pH: 7.35 - 7.45 | शुद्ध पाणी pH: 7'
     ],
     stage: 1,
     repetitions: 0,
     interval: 1,
     easeFactor: 2.5,
     lastReviewedAt: Date.now() - 24 * 60 * 60 * 1000,
-    dueAt: Date.now() - 4000
-  },
-  {
-    id: 'srs_seed_sci_1',
-    topicId: 'gk_sci',
-    subject: 'सामान्य विज्ञान',
-    title: 'जीवनसत्त्वे (Vitamins) व मानवी आजार',
-    question: 'प्रमुख जीवनसत्त्वांची शास्त्रीय नावे व अभावामुळे होणारे रोग कोणते?',
-    keyFacts: [
-      'व्हिटॅमिन A (Retinol): अभावामुळे रातांधळेपणा (Night Blindness) व झेरोप्थॅल्मिया',
-      'व्हिटॅमिन B1 (Thiamine): अभावामुळे बेरी-बेरी आजार',
-      'व्हिटॅमिन C (Ascorbic Acid): अभावामुळे स्कर्व्ही (हिरड्यांमधून रक्त येणे); आवळ्यात सर्वाधिक असते',
-      'व्हिटॅमिन D (Calciferol): अभावामुळे लहान मुलांत मुडदूस (Rickets); सूर्यप्रकाशातून त्वचेत तयार होते',
-      'व्हिटॅमिन K (Phylloquinone): रक्त गोठण्यासाठी अत्यंत आवश्यक'
-    ],
-    stage: 3,
-    repetitions: 2,
-    interval: 7,
-    easeFactor: 2.6,
-    lastReviewedAt: Date.now() - 7 * 24 * 60 * 60 * 1000,
     dueAt: Date.now() - 5000
   }
 ];
@@ -130,28 +128,28 @@ export const calculateNextSm2Interval = (card, rating) => {
     nextInterval = 1;
     nextEf = Math.max(1.3, Number((currentEf - 0.2).toFixed(2)));
   } else if (rating === 'good') {
-    // Grade = 4 (Good recall): Increment repetitions, scale interval by EF
+    // 1-7-21 Revision Rule progression (then scale by EF)
     nextRepetitions = currentRepetitions + 1;
     if (nextRepetitions === 1) {
       nextInterval = 1;
     } else if (nextRepetitions === 2) {
-      nextInterval = 3;
+      nextInterval = 7;
+    } else if (nextRepetitions === 3) {
+      nextInterval = 21;
     } else {
       nextInterval = Math.max(1, Math.round(currentInterval * currentEf));
     }
-    // SM-2 formula: EF' = EF + (0.1 - (5-4)*(0.08 + (5-4)*0.02)) = EF
     nextEf = Math.max(1.3, Number(currentEf.toFixed(2)));
   } else if (rating === 'easy') {
-    // Grade = 5 (Effortless recall): Leap forward with 1.3x booster, increase EF
+    // Effortless recall: leap forward along 1-7-21 schedule with EF boost
     nextRepetitions = currentRepetitions + 1;
     if (nextRepetitions === 1) {
-      nextInterval = 3;
+      nextInterval = 7;
     } else if (nextRepetitions === 2) {
-      nextInterval = 6;
+      nextInterval = 21;
     } else {
       nextInterval = Math.max(1, Math.round(currentInterval * currentEf * 1.3));
     }
-    // SM-2 formula: EF' = EF + (0.1 - (5-5)*(0.08 + (5-5)*0.02)) = EF + 0.1
     nextEf = Math.max(1.3, Number((currentEf + 0.15).toFixed(2)));
   }
 

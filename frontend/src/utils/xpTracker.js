@@ -1,116 +1,177 @@
-// High-Yield XP & Subject Mastery Engine for MPSC Aspirants
-// Reliably tracks, synchronizes, and normalizes XP across all MPSC Core Subjects
+// High-Yield XP & Subject Mastery Engine for SSC CGL 2027 Aspirants
+// Reliably tracks, synchronizes, and normalizes XP across all SSC CGL Core Subjects
 
 export const CORE_MPSC_SUBJECTS = [
-  'भारतीय राज्यव्यवस्था',
-  'भूगोल',
+  'मात्रात्मक अभियोग्यता',
+  'सामान्य बुद्धिमत्ता और तर्क',
+  'English Comprehension',
+  'भारतीय राजव्यवस्था',
   'इतिहास',
-  'अर्थव्यवस्था',
+  'भूगोल',
   'सामान्य विज्ञान',
-  'चालू घडामोडी'
+  'अर्थव्यवस्था',
+  'स्टैटिक जीके और समसामयिकी'
 ];
 
+export const CORE_CGL_SUBJECTS = CORE_MPSC_SUBJECTS;
+
 /**
- * Normalizes any variation of an MPSC subject name into the 7 official core categories
+ * Normalizes any variation of an SSC CGL subject name into the official core categories
  */
 export const canonicalizeSubject = (rawSubject) => {
-  if (!rawSubject || typeof rawSubject !== 'string') return 'भारतीय राज्यव्यवस्था';
+  if (!rawSubject || typeof rawSubject !== 'string') return 'मात्रात्मक अभियोग्यता';
   const s = rawSubject.toLowerCase().trim();
 
-  // 1. Polity / Constitution / Panchayat Raj
+  // 1. Quantitative Aptitude / Maths
   if (
-    s.includes('राज्यव्यवस्था') || 
-    s.includes('polity') || 
-    s.includes('संविधान') || 
-    s.includes('राज्यघटना') || 
+    s.includes('मात्रात्मक') ||
+    s.includes('quant') ||
+    s.includes('गणित') ||
+    s.includes('math') ||
+    s.includes('अंकगणित') ||
+    s.includes('बीजगणित') ||
+    s.includes('ज्यामिति') ||
+    s.includes('त्रिकोणमिति') ||
+    s.includes('क्षेत्रमिति') ||
+    s.includes('algebra') ||
+    s.includes('geometry') ||
+    s.includes('mensuration') ||
+    s.includes('trigonometry') ||
+    s.includes('arithmetic')
+  ) {
+    return 'मात्रात्मक अभियोग्यता';
+  }
+
+  // 2. General Intelligence & Reasoning
+  if (
+    s.includes('बुद्धिमत्ता') ||
+    s.includes('तर्क') ||
+    s.includes('reasoning') ||
+    s.includes('csat') ||
+    s.includes('coding') ||
+    s.includes('syllogism') ||
+    s.includes('analogy')
+  ) {
+    return 'सामान्य बुद्धिमत्ता और तर्क';
+  }
+
+  // 3. English Comprehension
+  if (
+    s.includes('english') ||
+    s.includes('इंग्रजी') ||
+    s.includes('अंग्रेजी') ||
+    s.includes('vocab') ||
+    s.includes('grammar') ||
+    s.includes('cloze') ||
+    s.includes('idiom') ||
+    s.includes('synonym') ||
+    s.includes('antonym') ||
+    s.includes('comprehension')
+  ) {
+    return 'English Comprehension';
+  }
+
+  // 4. Indian Polity / Constitution
+  if (
+    s.includes('राजव्यवस्था') ||
+    s.includes('राज्यव्यवस्था') ||
+    s.includes('polity') ||
+    s.includes('संविधान') ||
+    s.includes('राज्यघटना') ||
     s.includes('पंचायत') ||
-    s.includes('प्रशासन') ||
-    s.includes('हक्क') ||
+    s.includes('मौलिक') ||
+    s.includes('मूल अधिकार') ||
+    s.includes('dpsp') ||
+    s.includes('अनुच्छेद') ||
     s.includes('कलम')
   ) {
-    return 'भारतीय राज्यव्यवस्था';
+    return 'भारतीय राजव्यवस्था';
   }
 
-  // 2. Geography / Maharashtra Geography
+  // 5. History
   if (
-    s.includes('भूगोल') || 
-    s.includes('geography') || 
-    s.includes('नद्या') || 
-    s.includes('सह्याद्री') || 
-    s.includes('हवामान') ||
-    s.includes('खनिजे') ||
-    s.includes('पर्वत') ||
-    s.includes('जिल्हा')
-  ) {
-    return 'भूगोल';
-  }
-
-  // 3. History / Freedom Struggle / Reformers
-  if (
-    s.includes('इतिहास') || 
-    s.includes('history') || 
-    s.includes('समाजसुधारक') || 
-    s.includes('सुधारक') || 
-    s.includes('उठाव') ||
-    s.includes('स्वातंत्र्य') ||
-    s.includes('शिवाजी') ||
-    s.includes('पेशवे') ||
-    s.includes('सत्याग्रह')
+    s.includes('इतिहास') ||
+    s.includes('history') ||
+    s.includes('मुगल') ||
+    s.includes('मौर्य') ||
+    s.includes('सल्तनत') ||
+    s.includes('1857') ||
+    s.includes('गाँधी') ||
+    s.includes('समाजसुधारक') ||
+    s.includes('स्वातंत्र्य')
   ) {
     return 'इतिहास';
   }
 
-  // 4. Economics / RBI / Planning / Budget
+  // 6. Geography
   if (
-    s.includes('अर्थ') || 
-    s.includes('econ') || 
-    s.includes('rbi') || 
-    s.includes('बजेट') || 
-    s.includes('दारिद्र्य') || 
+    s.includes('भूगोल') ||
+    s.includes('geography') ||
+    s.includes('नदी') ||
+    s.includes('नद्या') ||
+    s.includes('पर्वत') ||
+    s.includes('मानसून') ||
+    s.includes('राष्ट्रीय उद्यान') ||
+    s.includes('सौरमंडल')
+  ) {
+    return 'भूगोल';
+  }
+
+  // 7. General Science
+  if (
+    s.includes('विज्ञान') ||
+    s.includes('science') ||
+    s.includes('भौतिक') ||
+    s.includes('रसायन') ||
+    s.includes('जीव') ||
+    s.includes('physics') ||
+    s.includes('chemistry') ||
+    s.includes('biology') ||
+    s.includes('विटामिन') ||
+    s.includes('कोशिका')
+  ) {
+    return 'सामान्य विज्ञान';
+  }
+
+  // 8. Economy
+  if (
+    s.includes('अर्थ') ||
+    s.includes('econ') ||
+    s.includes('rbi') ||
+    s.includes('बजट') ||
+    s.includes('बजेट') ||
     s.includes('योजना') ||
-    s.includes('चलन') ||
+    s.includes('मुद्रास्फीति') ||
     s.includes('कर')
   ) {
     return 'अर्थव्यवस्था';
   }
 
-  // 5. General Science / Physics / Chemistry / Biology
+  // 9. Static GK & Current Affairs
   if (
-    s.includes('विज्ञान') || 
-    s.includes('science') || 
-    s.includes('physics') || 
-    s.includes('biology') || 
-    s.includes('जीवशास्त्र') ||
-    s.includes('भौतिक') ||
-    s.includes('रसायन') ||
-    s.includes('जीवनसत्त्व') ||
-    s.includes('प्राणी') ||
-    s.includes('वनस्पती')
+    s.includes('स्टैटिक') ||
+    s.includes('static') ||
+    s.includes('समसामयिकी') ||
+    s.includes('चालू घडामोडी') ||
+    s.includes('घडामोडी') ||
+    s.includes('current') ||
+    s.includes('पुरस्कार') ||
+    s.includes('नृत्य') ||
+    s.includes('यूनेस्को')
   ) {
-    return 'सामान्य विज्ञान';
+    return 'स्टैटिक जीके और समसामयिकी';
   }
 
-  // 6. Current Affairs / GK
+  // 10. Computer Knowledge (Tier-II)
   if (
-    s.includes('घडामोडी') || 
-    s.includes('current') || 
-    s.includes('वार्ता') ||
-    s.includes('पुरस्कार')
+    s.includes('कंप्यूटर') ||
+    s.includes('computer') ||
+    s.includes('कॉम्प्युटर') ||
+    s.includes('ms office') ||
+    s.includes('networking') ||
+    s.includes('dest')
   ) {
-    return 'चालू घडामोडी';
-  }
-
-  // 7. CSAT / Math / Reasoning / Grammar
-  if (
-    s.includes('बुद्धिमत्ता') || 
-    s.includes('reasoning') || 
-    s.includes('गणित') || 
-    s.includes('math') || 
-    s.includes('csat') ||
-    s.includes('अंकगणित') ||
-    s.includes('तर्क')
-  ) {
-    return 'बुद्धिमत्ता';
+    return 'कंप्यूटर ज्ञान मॉड्यूल';
   }
 
   return rawSubject.trim();

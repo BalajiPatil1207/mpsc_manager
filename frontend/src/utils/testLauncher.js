@@ -10,79 +10,79 @@ import { MPSC_SEED_MOCKS } from '../data/mpscMockTestsSeed.js';
 import { toast } from 'react-hot-toast';
 import axios from 'axios';
 
-// Master PYQ catalog items
+// Master PYQ catalog items for SSC CGL 2027 (Tier-I & Tier-II)
 export const PYQ_DRILLS = [
   {
-    id: 'polity_const_drill',
-    title: 'MPSC राज्यघटना: घटनादुरुस्ती व मूलभूत हक्क',
-    subject: 'भारतीय राज्यव्यवस्था',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
+    id: 'cgl_quant_arith',
+    title: 'SSC CGL Quant: Percentage, Ratio, Profit-Loss & SI/CI PYQs',
+    subject: 'मात्रात्मक अभियोग्यता',
+    questionCount: 25,
+    timeLimit: 20,
+    markingScheme: 'mpsc_rajyaseva', // +2 / -0.5 SSC CGL Tier-I style compatible
     group: 'A'
   },
   {
-    id: 'his_reformers',
-    title: 'आधुनिक इतिहास: १८५७ चा उठाव व समाजसुधारक',
+    id: 'cgl_quant_adv',
+    title: 'SSC CGL Advanced Maths: Algebra, Geometry, Mensuration & Trig',
+    subject: 'मात्रात्मक अभियोग्यता',
+    questionCount: 25,
+    timeLimit: 25,
+    markingScheme: 'mpsc_rajyaseva',
+    group: 'A'
+  },
+  {
+    id: 'cgl_reasoning_core',
+    title: 'SSC CGL Reasoning: Coding, Series, Syllogism & Non-Verbal',
+    subject: 'सामान्य बुद्धिमत्ता और तर्क',
+    questionCount: 25,
+    timeLimit: 18,
+    markingScheme: 'mpsc_rajyaseva',
+    group: 'A'
+  },
+  {
+    id: 'cgl_english_vocab_grammar',
+    title: 'SSC CGL English: Vocab, Error Spotting, Voice & Cloze Test',
+    subject: 'English Comprehension',
+    questionCount: 25,
+    timeLimit: 15,
+    markingScheme: 'mpsc_rajyaseva',
+    group: 'A'
+  },
+  {
+    id: 'cgl_ga_polity',
+    title: 'SSC CGL GA Polity: 18 High-Yield Topics & Articles PYQs',
+    subject: 'भारतीय राजव्यवस्था',
+    questionCount: 20,
+    timeLimit: 12,
+    markingScheme: 'mpsc_rajyaseva',
+    group: 'A'
+  },
+  {
+    id: 'cgl_ga_history',
+    title: 'SSC CGL GA History: Ancient, Medieval & Modern National Movement',
     subject: 'इतिहास',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
+    questionCount: 20,
+    timeLimit: 12,
+    markingScheme: 'mpsc_rajyaseva',
     group: 'A'
   },
   {
-    id: 'ca_current_affairs',
-    title: 'चालू घडामोडी: महाराष्ट्र व राष्ट्रीय पुरस्कार व योजना',
-    subject: 'चालू घडामोडी',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    group: 'A'
-  },
-  {
-    id: 'geo_mh_rivers',
-    title: 'महाराष्ट्र भूगोल: सह्याद्री, नद्या व हवामान',
-    subject: 'भूगोल',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    group: 'B'
-  },
-  {
-    id: 'sci_physics_bio',
-    title: 'सामान्य विज्ञान: भौतिकशास्त्र व जीवशास्त्र संकल्पना',
+    id: 'cgl_ga_geo_sci',
+    title: 'SSC CGL GA Science & Geography: Physics, Bio, Rivers & Parks',
     subject: 'सामान्य विज्ञान',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    group: 'B'
+    questionCount: 20,
+    timeLimit: 12,
+    markingScheme: 'mpsc_rajyaseva',
+    group: 'A'
   },
   {
-    id: 'econ_rbi_budget',
-    title: 'अर्थव्यवस्था: RBI धोरणे, दारिद्र्य व पंचवार्षिक योजना',
-    subject: 'अर्थव्यवस्था',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    group: 'B'
-  },
-  {
-    id: 'csat_reasoning',
-    title: 'CSAT बुद्धिमत्ता: तर्कक्षमता व वेन आकृत्या संच',
-    subject: 'बुद्धिमत्ता',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    group: 'DAILY'
-  },
-  {
-    id: 'csat_maths',
-    title: 'CSAT अंकगणित: शेकडेवारी, नफा-तोटा व काळ-काम-वेग',
-    subject: 'अंकगणित',
-    questionCount: 15,
-    timeLimit: 15,
-    markingScheme: 'group_c',
-    group: 'DAILY'
+    id: 'cgl_ga_eco_static',
+    title: 'SSC CGL Static GK, Economy (RBI/Budget) & Current Affairs',
+    subject: 'स्टैटिक जीके और समसामयिकी',
+    questionCount: 20,
+    timeLimit: 12,
+    markingScheme: 'mpsc_rajyaseva',
+    group: 'A'
   }
 ];
 
@@ -97,38 +97,12 @@ export const getSolvedTestIds = () => {
   }
 };
 
-// Check if a test matches today's subjects
+// Check if a test matches today's SSC CGL subjects
+// Mon-Sat (A): All 4 Tier-I pillars (Quant, Reasoning, English, GA) are active daily!
+// Sun (C): Full Consolidation & Mock Tests
 export const doesTestMatchTodaySubjects = (test, activeGroupKey) => {
   if (!test) return false;
-  if (activeGroupKey === 'C') return true; // Sunday: all subjects eligible
-
-  const text = `${test.subject || ''} ${test.topic || ''} ${test.title || ''}`.toLowerCase();
-
-  const groupAKeywords = [
-    'polity', 'राज्यव्यवस्था', 'राज्यघटना', 'संविधान', 'मूलभूत हक्क', 'पंचायत राज',
-    'history', 'इतिहास', 'समाजसुधारक', 'स्वातंत्र्य', '१८५७', 'गांधी',
-    'current affairs', 'चालू घडामोडी', 'घडामोडी', 'पुरस्कार', 'योजना'
-  ];
-
-  const groupBKeywords = [
-    'geography', 'भूगोल', 'सह्याद्री', 'नद्या', 'हवामान', 'खनिजे', 'प्राकृतिक',
-    'science', 'विज्ञान', 'भौतिकशास्त्र', 'जीवशास्त्र', 'रसायनशास्त्र', 'आरोग्यशास्त्र',
-    'economics', 'अर्थव्यवस्था', 'rbi', 'बँकिंग', 'बजेट', 'दारिद्र्य'
-  ];
-
-  const csatKeywords = [
-    'csat', 'maths', 'math', 'reasoning', 'बुद्धिमत्ता', 'अंकगणित', 'तर्क', 'संख्यामाला'
-  ];
-
-  // CSAT is daily anchor for both Group A and Group B
-  const isCsat = csatKeywords.some(k => text.includes(k));
-  if (isCsat) return true;
-
-  if (activeGroupKey === 'A') {
-    return groupAKeywords.some(k => text.includes(k));
-  } else if (activeGroupKey === 'B') {
-    return groupBKeywords.some(k => text.includes(k));
-  }
+  if (activeGroupKey === 'C' || activeGroupKey === 'A') return true;
   return true;
 };
 
