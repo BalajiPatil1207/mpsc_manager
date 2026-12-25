@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import {
@@ -13,14 +13,17 @@ import {
   FiSearch,
   FiCalendar,
   FiCheckCircle,
-  FiLayers
+  FiClock,
+  FiAlertTriangle
 } from 'react-icons/fi';
 import {
   loadTodayTargets,
   refreshTodayTargets,
   toggleDailyTargetItem,
   getCurrentWeekRangeLabel,
-  getThisWeekMock
+  getThisWeekMock,
+  getTestCounts,
+  getWeakTopicsSummary
 } from '../utils/dailyTargets';
 import {
   getMicroSyllabusData,
@@ -35,17 +38,38 @@ const Dashboard = () => {
   const [examKey, setExamKey] = useState('SSC_CGL_TIER1');
   const [targets, setTargets] = useState(() => loadTodayTargets('SSC_CGL_TIER1'));
   const [progress, setProgress] = useState(() => getMicroSyllabusProgress());
+  const [testCounts, setTestCounts] = useState(() => getTestCounts());
+  const [weakSummary, setWeakSummary] = useState(() => getWeakTopicsSummary());
   const [showFullSyllabus, setShowFullSyllabus] = useState(false);
   const [expandedSubjects, setExpandedSubjects] = useState({});
   const [searchQuery, setSearchQuery] = useState('');
 
-  const syllabus = useMemo(() => getMicroSyllabusData(examKey), [examKey]);
+  useEffect(() => {
+    const sync = () => {
+      setTestCounts(getTestCounts());
+      setWeakSummary(getWeakTopicsSummary());
+    };
+    window.addEventListener('storage', sync);
+    window.addEventListener('mpsc_test_submitted', sync);
+    window.addEventListener('focus', sync);
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('mpsc_test_submitted', sync);
+      window.removeEventListener('focus', sync);
+    };
+  }, []);
+
+  const syllabus = useMemo(
+    () => getMicroSyllabusData(examKey).filter(s => !s.subject.includes('बुद्धिमत्ता') && !s.subject.includes('तर्कशक्ति')),
+    [examKey]
+  );
   const stats = useMemo(() => getMicroSyllabusStats(examKey), [examKey, progress]);
   const thisWeekMock = useMemo(() => getThisWeekMock(), []);
 
   const doneCount = targets.filter(t => t.done).length;
   const totalCount = targets.length;
   const todayPercent = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+  const topWeak = weakSummary.weakTopics?.[0] || null;
 
   const handleExamSwitch = (nextKey) => {
     setExamKey(nextKey);
@@ -58,7 +82,7 @@ const Dashboard = () => {
     setTargets(res.items);
     setProgress(getMicroSyllabusProgress());
     if (res.done) {
-      toast.success(`✅ "${item.subtopic}" पूर्ण झाले!`);
+      toast.success(`✅ "${item.subtopic}" पूर्ण!`);
     } else {
       toast(`↩️ बाकी म्हणून मार्क केले`);
     }
@@ -75,7 +99,7 @@ const Dashboard = () => {
     setProgress({ ...res.progress });
     setTargets(prev => prev.map(t => (t.key === key ? { ...t, done: res.newVal } : t)));
     if (res.newVal) {
-      toast.success(`✅ "${subtopic}" पूर्ण झाले!`);
+      toast.success(`✅ "${subtopic}" पूर्ण!`);
     }
   };
 
@@ -94,9 +118,9 @@ const Dashboard = () => {
           <span className="cgl-eyebrow">
             <FiCalendar size={12} /> {todayFormatted}
           </span>
-          <h1 className="cgl-page-title">आजचे अभ्यास टार्गेट</h1>
+          <h1 className="cgl-page-title">SSC CGL 2027 डॅशबोर्ड</h1>
           <p className="cgl-page-subtitle">
-            SSC CGL 2027 अभ्यासक्रमातून आजचे टॉपिक्स — अभ्यास झाल्यावर क्लिक करून टिक (✓) करा.
+            आजचे टार्गेट, सोडवलेल्या व बाकी टेस्टची संख्या आणि रोजचा Reasoning Practice Set.
           </p>
         </div>
 
@@ -118,8 +142,30 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Crisp 3-KPI Row */}
-      <div className="cgl-kpi-grid">
+      {/* Crisp 4-KPI Row: Solved Count, Unsolved Count, Today's Tasks, Weekly Mock */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
+        <div className="cgl-kpi-card clickable" onClick={() => navigate('/practice')}>
+          <div className="cgl-kpi-icon" style={{ background: 'rgba(16,185,129,0.14)', color: '#10b981' }}>
+            <FiCheckCircle size={22} />
+          </div>
+          <div>
+            <div className="cgl-kpi-label">सोडवलेल्या टेस्ट</div>
+            <div className="cgl-kpi-value" style={{ color: '#10b981' }}>{testCounts.solved}</div>
+            <div className="cgl-kpi-sub">एकूण: {testCounts.total}</div>
+          </div>
+        </div>
+
+        <div className="cgl-kpi-card clickable" onClick={() => navigate('/practice')}>
+          <div className="cgl-kpi-icon" style={{ background: 'rgba(245,158,11,0.14)', color: '#f59e0b' }}>
+            <FiClock size={22} />
+          </div>
+          <div>
+            <div className="cgl-kpi-label">बाकी (Unsolved) टेस्ट</div>
+            <div className="cgl-kpi-value" style={{ color: '#f59e0b' }}>{testCounts.unsolved}</div>
+            <div className="cgl-kpi-sub">सोडवायच्या बाकी</div>
+          </div>
+        </div>
+
         <div className="cgl-kpi-card">
           <div
             className="cgl-kpi-icon"
@@ -128,10 +174,10 @@ const Dashboard = () => {
               color: doneCount === totalCount && totalCount > 0 ? 'var(--success)' : 'var(--accent-primary)'
             }}
           >
-            <FiCheckCircle size={22} />
+            <FiCheck size={22} strokeWidth={3} />
           </div>
           <div style={{ flex: 1 }}>
-            <div className="cgl-kpi-label">आजचे टार्गेट</div>
+            <div className="cgl-kpi-label">आजचे टास्क</div>
             <div className="cgl-kpi-value">{doneCount} / {totalCount}</div>
             <div className="cgl-progress-track">
               <div
@@ -145,30 +191,13 @@ const Dashboard = () => {
           </div>
         </div>
 
-        <div className="cgl-kpi-card">
-          <div className="cgl-kpi-icon" style={{ background: 'rgba(59,130,246,0.13)', color: '#3b82f6' }}>
-            <FiLayers size={22} />
-          </div>
-          <div style={{ flex: 1 }}>
-            <div className="cgl-kpi-label">एकूण अभ्यासक्रम</div>
-            <div className="cgl-kpi-value">{stats.overallPercent}%</div>
-            <div className="cgl-kpi-sub">{stats.studiedCount} / {stats.totalSubtopics} घटक पूर्ण</div>
-          </div>
-        </div>
-
         <div className="cgl-kpi-card clickable" onClick={() => navigate('/mock')}>
-          <div
-            className="cgl-kpi-icon"
-            style={{
-              background: thisWeekMock ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)',
-              color: thisWeekMock ? '#10b981' : '#f59e0b'
-            }}
-          >
+          <div className="cgl-kpi-icon" style={{ background: 'rgba(99,102,241,0.14)', color: '#6366f1' }}>
             <FiTarget size={22} />
           </div>
-          <div style={{ flex: 1 }}>
+          <div>
             <div className="cgl-kpi-label">आठवड्याची मॉक</div>
-            <div className="cgl-kpi-value" style={{ fontSize: '1.18rem' }}>
+            <div className="cgl-kpi-value" style={{ fontSize: '1.15rem' }}>
               {thisWeekMock ? 'तयार आहे ✓' : 'बाकी आहे'}
             </div>
             <div className="cgl-kpi-sub">{getCurrentWeekRangeLabel()}</div>
@@ -176,15 +205,44 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Today's Checklist Card */}
+      {/* Tiny Smart Weak-Topic Alert (only when data exists) */}
+      {topWeak && (
+        <div
+          onClick={() => navigate('/analytics')}
+          style={{
+            padding: '13px 18px',
+            borderRadius: '14px',
+            background: 'rgba(239, 68, 68, 0.08)',
+            border: '1px solid rgba(239, 68, 68, 0.3)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '12px',
+            cursor: 'pointer',
+            flexWrap: 'wrap'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <FiAlertTriangle color="var(--danger)" size={18} />
+            <span style={{ fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+              <strong>कच्चा टॉपिक:</strong> {topWeak.topic} ({topWeak.avgAcc}% अचूकता • {topWeak.wrong} चुकीचे)
+            </span>
+          </div>
+          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--danger)' }}>
+            ॲनालिसिस पहा →
+          </span>
+        </div>
+      )}
+
+      {/* Today's Tasks Card (includes daily Reasoning Practice Set!) */}
       <div className="cgl-card-elevated">
         <div className="cgl-editor-header" style={{ marginBottom: '16px' }}>
           <div>
             <div className="cgl-section-label" style={{ marginBottom: '2px', fontSize: '1.05rem' }}>
-              📋 आज करायचा अभ्यास
+              📋 आजचे टास्क (Today's Targets)
             </div>
             <div className="cgl-muted-sm">
-              अभ्यास झाला की कार्डवर क्लिक करा — लगेच पूर्ण (✓) होईल.
+              Reasoning चे अध्याय पूर्ण आहेत — म्हणून रोज फक्त <strong>Practice Set</strong> दिला आहे.
             </div>
           </div>
 
@@ -208,7 +266,12 @@ const Dashboard = () => {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="cgl-target-title">{item.subtopic}</div>
                 <div className="cgl-target-meta">
-                  <span className="cgl-subject-tag">{item.subject}</span>
+                  <span
+                    className="cgl-subject-tag"
+                    style={item.isPracticeSet ? { background: 'rgba(16,185,129,0.14)', color: '#10b981' } : {}}
+                  >
+                    {item.isPracticeSet ? 'Daily Practice' : item.subject}
+                  </span>
                   <span>{item.topic}</span>
                 </div>
               </div>
@@ -229,7 +292,7 @@ const Dashboard = () => {
           </div>
           <div>
             <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>टेस्ट बनवा</div>
-            <div className="cgl-muted-sm">JSON Creator</div>
+            <div className="cgl-muted-sm">JSON Only</div>
           </div>
         </button>
 
@@ -239,7 +302,7 @@ const Dashboard = () => {
           </div>
           <div>
             <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>टेस्ट सोडवा</div>
-            <div className="cgl-muted-sm">Solve Tests</div>
+            <div className="cgl-muted-sm">{testCounts.unsolved} बाकी</div>
           </div>
         </button>
 
@@ -259,12 +322,12 @@ const Dashboard = () => {
           </div>
           <div>
             <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>ॲनालिसिस</div>
-            <div className="cgl-muted-sm">Report</div>
+            <div className="cgl-muted-sm">काय चुकतंय पहा</div>
           </div>
         </button>
       </div>
 
-      {/* Collapsible Full Syllabus Checklist */}
+      {/* Collapsible Full Syllabus Checklist (excluding Reasoning chapters) */}
       <div className="cgl-card-elevated">
         <div
           onClick={() => setShowFullSyllabus(prev => !prev)}
@@ -274,7 +337,7 @@ const Dashboard = () => {
             <div className="cgl-section-label" style={{ marginBottom: '2px', fontSize: '1rem' }}>
               📚 संपूर्ण {examKey === 'SSC_CGL_TIER1' ? 'Tier-I' : 'Tier-II'} अभ्यासक्रम ({stats.studiedCount}/{stats.totalSubtopics})
             </div>
-            <div className="cgl-muted-sm">कोणताही टॉपिक थेट येथून पूर्ण (✓) मार्क करा</div>
+            <div className="cgl-muted-sm">Reasoning चे अध्याय पूर्ण आहेत (रोज फक्त Practice Set)</div>
           </div>
           {showFullSyllabus ? <FiChevronUp size={20} /> : <FiChevronDown size={20} />}
         </div>

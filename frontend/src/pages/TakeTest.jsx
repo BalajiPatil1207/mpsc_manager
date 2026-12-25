@@ -893,10 +893,20 @@ const TakeTest = () => {
       const avgSecondsPerQ = totalAttempted > 0 ? Math.round(timeSpent / totalAttempted) : 45;
 
       const testHistory = JSON.parse(localStorage.getItem('mpsc_test_history') || '[]');
+      const compactWrong = wrongQuestionsList.slice(0, 50).map(wq => ({
+        question: wq.question || '',
+        subject: wq.subject || test.subject || 'SSC CGL',
+        topic: test.topic || test.subject || 'SSC CGL',
+        yourAnswer: Array.isArray(wq.options) && wq.userSelectedOption !== undefined ? (wq.options[wq.userSelectedOption] || '') : '',
+        correctAnswer: Array.isArray(wq.options) && wq.correctOption !== undefined ? (wq.options[wq.correctOption] || '') : '',
+        explanation: wq.explanation || ''
+      }));
+
       testHistory.unshift({
         testId,
-        title: test.title || 'MPSC Test',
-        subject: test.subject || 'General Studies',
+        title: test.title || 'SSC CGL Test',
+        subject: test.subject || 'SSC CGL',
+        topic: test.topic || test.subject || 'SSC CGL',
         grossScore,
         penaltyScore,
         score: currentScore,
@@ -908,10 +918,11 @@ const TakeTest = () => {
         markingScheme,
         timeSpentSeconds: timeSpent,
         avgSecondsPerQ,
+        wrongQuestions: compactWrong,
         date: new Date().toLocaleDateString('mr-IN'),
         timestamp: Date.now()
       });
-      localStorage.setItem('mpsc_test_history', JSON.stringify(testHistory.slice(0, 30)));
+      localStorage.setItem('mpsc_test_history', JSON.stringify(testHistory.slice(0, 40)));
 
       // Record in mpsc_solved_tests set
       try {
@@ -921,6 +932,9 @@ const TakeTest = () => {
           localStorage.setItem('mpsc_solved_tests', JSON.stringify(solvedList));
         }
       } catch (e) {}
+
+      window.dispatchEvent(new Event('mpsc_test_submitted'));
+      window.dispatchEvent(new Event('storage'));
     } catch (histErr) {
       console.warn("Failed to store test history", histErr);
     }

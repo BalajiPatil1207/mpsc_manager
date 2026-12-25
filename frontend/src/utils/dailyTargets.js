@@ -130,7 +130,18 @@ export const getFlatSyllabusItems = (examKey = 'SSC_CGL_TIER1') => {
   return items;
 };
 
-// Smart auto-picker: picks 1 unstudied topic from each main pillar for today's daily study
+// Fixed daily task key for Reasoning Practice Set (NO chapter study for Reasoning!)
+const REASONING_PRACTICE_PREFIX = 'daily_reasoning_practice_';
+export const getTodayReasoningKey = () => `${REASONING_PRACTICE_PREFIX}${getTodayIso()}`;
+
+const isReasoningSubject = (sub = '') => {
+  const s = sub.toLowerCase();
+  return s.includes('बुद्धिमत्ता') || s.includes('तर्क') || s.includes('reasoning');
+};
+
+// Smart auto-picker:
+// - ALWAYS includes 1 fixed "Reasoning Practice Set" daily task (user already completed Reasoning chapters)
+// - Picks 1 unstudied topic each from Quant, English, and 2 from GA (Polity -> History -> Geo -> Science -> Economy -> Static)
 export const generateDailyTargetsFromSyllabus = (examKey = 'SSC_CGL_TIER1', skipKeys = new Set()) => {
   const progress = getMicroSyllabusProgress();
   const allItems = getFlatSyllabusItems(examKey);
@@ -149,16 +160,27 @@ export const generateDailyTargetsFromSyllabus = (examKey = 'SSC_CGL_TIER1', skip
     return notSkipped[0] || null;
   };
 
-  const targets = [];
+  // Fixed Reasoning Practice Set daily task
+  const reasoningPracticeTask = {
+    key: getTodayReasoningKey(),
+    examKey,
+    subject: 'सामान्य बुद्धिमत्ता और तर्क',
+    topic: 'Practice Set (अध्याय पूर्ण)',
+    subtopic: 'Reasoning Practice Set (25 प्रश्न सराव)',
+    isPracticeSet: true,
+    priority: 'high'
+  };
+
+  const targets = [reasoningPracticeTask];
 
   if (examKey === 'SSC_CGL_TIER1') {
-    // Always pick 1 from Quant, 1 from Reasoning, 1 from English
-    ['मात्रात्मक अभियोग्यता', 'सामान्य बुद्धिमत्ता और तर्क', 'English Comprehension'].forEach(sub => {
+    // Pick 1 from Quant, 1 from English (NO Reasoning chapter!)
+    ['मात्रात्मक अभियोग्यता', 'English Comprehension'].forEach(sub => {
       const picked = pickNextForSubject(sub);
       if (picked) targets.push(picked);
     });
 
-    // Pick 2 from GA subjects (prioritizing unstudied Polity -> History -> Geography -> Science -> Economy -> Static GK)
+    // Pick 2 from GA subjects
     const gaSubjects = [
       'भारतीय राजव्यवस्था',
       'इतिहास',
@@ -182,8 +204,9 @@ export const generateDailyTargetsFromSyllabus = (examKey = 'SSC_CGL_TIER1', skip
       if (fallback) targets.push(fallback);
     }
   } else {
-    // Tier-II: pick 1 from each Tier-II section
+    // Tier-II: pick 1 from each non-Reasoning section + Reasoning Practice Set
     Object.keys(bySubject).forEach(sub => {
+      if (isReasoningSubject(sub)) return;
       const picked = pickNextForSubject(sub);
       if (picked) targets.push(picked);
     });
@@ -198,11 +221,14 @@ export const loadTodayTargets = (examKey = 'SSC_CGL_TIER1') => {
     const raw = localStorage.getItem(DAILY_TARGETS_KEY);
     if (raw) {
       const saved = JSON.parse(raw);
-      if (saved && saved.date === today && saved.examKey === examKey && Array.isArray(saved.items) && saved.items.length > 0) {
+      const hasReasoningPractice = Array.isArray(saved?.items) && saved.items.some(i => i.isPracticeSet && i.key === getTodayReasoningKey());
+      if (saved && saved.date === today && saved.examKey === examKey && hasReasoningPractice && saved.items.length > 0) {
         const progress = getMicroSyllabusProgress();
         return saved.items.map(item => ({
           ...item,
-          done: Boolean(progress.studied[item.key])
+          done: item.isPracticeSet
+            ? Boolean(localStorage.getItem(item.key) === 'true')
+            : Boolean(progress.studied[item.key])
         }));
       }
     }
@@ -210,7 +236,7 @@ export const loadTodayTargets = (examKey = 'SSC_CGL_TIER1') => {
 
   const fresh = generateDailyTargetsFromSyllabus(examKey).map(item => ({
     ...item,
-    done: false
+    done: item.isPracticeSet ? Boolean(localStorage.getItem(item.key) === 'true') : false
   }));
   saveTodayTargets(fresh, examKey);
   return fresh;
@@ -228,24 +254,142 @@ export const saveTodayTargets = (items, examKey = 'SSC_CGL_TIER1') => {
 };
 
 export const refreshTodayTargets = (currentItems = [], examKey = 'SSC_CGL_TIER1') => {
-  const skipKeys = new Set(currentItems.map(i => i.key));
+  const skipKeys = new Set(currentItems.filter(i => !i.isPracticeSet).map(i => i.key));
   const progress = getMicroSyllabusProgress();
   const next = generateDailyTargetsFromSyllabus(examKey, skipKeys).map(item => ({
     ...item,
-    done: Boolean(progress.studied[item.key])
+    done: item.isPracticeSet
+      ? Boolean(localStorage.getItem(item.key) === 'true')
+      : Boolean(progress.studied[item.key])
   }));
-  const finalItems = next.length > 0 ? next : generateDailyTargetsFromSyllabus(examKey).map(i => ({ ...i, done: Boolean(progress.studied[i.key]) }));
+  const finalItems = next.length > 1
+    ? next
+    : generateDailyTargetsFromSyllabus(examKey).map(i => ({
+        ...i,
+        done: i.isPracticeSet ? Boolean(localStorage.getItem(i.key) === 'true') : Boolean(progress.studied[i.key])
+      }));
   saveTodayTargets(finalItems, examKey);
   return finalItems;
 };
 
 export const toggleDailyTargetItem = (key, examKey = 'SSC_CGL_TIER1') => {
+  if (key.startsWith(REASONING_PRACTICE_PREFIX)) {
+    const isNowDone = localStorage.getItem(key) !== 'true';
+    localStorage.setItem(key, isNowDone ? 'true' : 'false');
+    const updated = loadTodayTargets(examKey).map(item =>
+      item.key === key ? { ...item, done: isNowDone } : item
+    );
+    saveTodayTargets(updated, examKey);
+    return { items: updated, done: isNowDone, xpEarned: isNowDone ? 10 : 0 };
+  }
+
   const result = toggleSubtopicStatus(key, 'studied');
   const updated = loadTodayTargets(examKey).map(item =>
     item.key === key ? { ...item, done: result.newVal } : item
   );
   saveTodayTargets(updated, examKey);
   return { items: updated, done: result.newVal, xpEarned: result.xpEarned };
+};
+
+// Returns exact counts of Solved & Unsolved fresh SSC CGL tests
+export const getTestCounts = () => {
+  const solvedIds = new Set();
+  try {
+    const s = JSON.parse(localStorage.getItem('mpsc_solved_tests') || '[]');
+    if (Array.isArray(s)) s.forEach(id => id && solvedIds.add(String(id)));
+  } catch {}
+  try {
+    const h = JSON.parse(localStorage.getItem('mpsc_test_history') || '[]');
+    if (Array.isArray(h)) h.forEach(item => item?.testId && solvedIds.add(String(item.testId)));
+  } catch {}
+
+  const map = new Map();
+  const add = (t) => {
+    if (!t) return;
+    const id = String(t._id || t.id || '');
+    if (!id || t.isMistakeMock || t.isWeeklyMock || id.startsWith('weekly_mock_')) return;
+    if (!isCglFreshTest(t)) return;
+    map.set(id, t);
+  };
+  try {
+    const p = JSON.parse(localStorage.getItem('mpsc_cached_practice') || '[]');
+    if (Array.isArray(p)) p.forEach(add);
+  } catch {}
+  try {
+    const m = JSON.parse(localStorage.getItem('mpsc_cached_mocks') || '[]');
+    if (Array.isArray(m)) m.forEach(add);
+  } catch {}
+
+  let solved = 0;
+  let unsolved = 0;
+  map.forEach((t, id) => {
+    const done = solvedIds.has(id) || (Array.isArray(t.attemptedBy) && t.attemptedBy.length > 0);
+    if (done) solved++;
+    else unsolved++;
+  });
+
+  return { total: map.size, solved, unsolved };
+};
+
+// Computes weak topics & recent wrong questions for "माझं काय चुकतंय?" analysis
+export const getWeakTopicsSummary = () => {
+  let history = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem('mpsc_test_history') || '[]');
+    if (Array.isArray(raw)) history = raw;
+  } catch {}
+
+  const byTopic = {};
+  const wrongQuestions = [];
+
+  history.forEach(h => {
+    const topicName = (h.topic || h.title || h.subject || 'SSC CGL').trim();
+    const subjectName = (h.subject || 'SSC CGL').trim();
+    const key = `${subjectName}__${topicName}`;
+
+    if (!byTopic[key]) {
+      byTopic[key] = {
+        key,
+        subject: subjectName,
+        topic: topicName,
+        tests: 0,
+        correct: 0,
+        wrong: 0,
+        accSum: 0
+      };
+    }
+    byTopic[key].tests += 1;
+    byTopic[key].correct += Number(h.correctCount) || 0;
+    byTopic[key].wrong += Number(h.wrongCount) || 0;
+    byTopic[key].accSum += Number(h.accuracy) || 0;
+
+    if (Array.isArray(h.wrongQuestions)) {
+      h.wrongQuestions.forEach(wq => {
+        if (wq && wq.question) {
+          wrongQuestions.push({
+            ...wq,
+            testTitle: h.title || 'Test',
+            date: h.date || ''
+          });
+        }
+      });
+    }
+  });
+
+  const topicRows = Object.values(byTopic)
+    .map(r => ({
+      ...r,
+      avgAcc: Math.round(r.accSum / r.tests)
+    }))
+    .sort((a, b) => a.avgAcc - b.avgAcc || b.wrong - a.wrong);
+
+  const weakTopics = topicRows.filter(r => r.avgAcc < 70 || r.wrong >= 2);
+
+  return {
+    topicRows,
+    weakTopics,
+    recentWrong: wrongQuestions.slice(0, 20)
+  };
 };
 
 // =======================================================
