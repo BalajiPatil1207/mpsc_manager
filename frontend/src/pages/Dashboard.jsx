@@ -23,7 +23,11 @@ import {
   getCurrentWeekRangeLabel,
   getThisWeekMock,
   getTestCounts,
-  getWeakTopicsSummary
+  getWeakTopicsSummary,
+  getStudyStreak,
+  getDue1721Revisions,
+  mark1721RevisionDone,
+  recordStudyActivityToday
 } from '../utils/dailyTargets';
 import {
   getMicroSyllabusData,
@@ -40,6 +44,8 @@ const Dashboard = () => {
   const [progress, setProgress] = useState(() => getMicroSyllabusProgress());
   const [testCounts, setTestCounts] = useState(() => getTestCounts());
   const [weakSummary, setWeakSummary] = useState(() => getWeakTopicsSummary());
+  const [streak, setStreak] = useState(() => getStudyStreak());
+  const [dueRevisions, setDueRevisions] = useState(() => getDue1721Revisions());
   const [showFullSyllabus, setShowFullSyllabus] = useState(false);
   const [expandedSubjects, setExpandedSubjects] = useState({});
   const [searchQuery, setSearchQuery] = useState('');
@@ -48,6 +54,8 @@ const Dashboard = () => {
     const sync = () => {
       setTestCounts(getTestCounts());
       setWeakSummary(getWeakTopicsSummary());
+      setStreak(getStudyStreak());
+      setDueRevisions(getDue1721Revisions());
     };
     window.addEventListener('storage', sync);
     window.addEventListener('mpsc_test_submitted', sync);
@@ -81,11 +89,20 @@ const Dashboard = () => {
     const res = toggleDailyTargetItem(item.key, examKey);
     setTargets(res.items);
     setProgress(getMicroSyllabusProgress());
+    setStreak(getStudyStreak());
+    setDueRevisions(getDue1721Revisions());
     if (res.done) {
       toast.success(`✅ "${item.subtopic}" पूर्ण!`);
     } else {
       toast(`↩️ बाकी म्हणून मार्क केले`);
     }
+  };
+
+  const handleCompleteRevision = (rev) => {
+    const next = mark1721RevisionDone(rev.key, rev.milestone);
+    setDueRevisions(next);
+    setStreak(getStudyStreak());
+    toast.success(`🔄 ${rev.subtopic} (${rev.milestone}-दिवस उजळणी पूर्ण!)`);
   };
 
   const handleNextTargets = () => {
@@ -96,7 +113,10 @@ const Dashboard = () => {
 
   const handleToggleSyllabusItem = (key, subtopic) => {
     const res = toggleSubtopicStatus(key, 'studied');
+    if (res.newVal) recordStudyActivityToday();
     setProgress({ ...res.progress });
+    setStreak(getStudyStreak());
+    setDueRevisions(getDue1721Revisions());
     setTargets(prev => prev.map(t => (t.key === key ? { ...t, done: res.newVal } : t)));
     if (res.newVal) {
       toast.success(`✅ "${subtopic}" पूर्ण!`);
@@ -124,21 +144,40 @@ const Dashboard = () => {
           </p>
         </div>
 
-        <div className="cgl-segmented">
-          <button
-            type="button"
-            onClick={() => handleExamSwitch('SSC_CGL_TIER1')}
-            className={`cgl-seg-btn ${examKey === 'SSC_CGL_TIER1' ? 'active' : ''}`}
+        <div className="cgl-header-actions">
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 14px',
+              borderRadius: '12px',
+              background: streak > 0 ? 'rgba(249,115,22,0.14)' : 'var(--bg-tertiary)',
+              border: streak > 0 ? '1px solid rgba(249,115,22,0.35)' : '1px solid var(--border-color)',
+              color: streak > 0 ? 'var(--accent-primary)' : 'var(--text-muted)',
+              fontWeight: 800,
+              fontSize: '0.84rem'
+            }}
           >
-            Tier-I
-          </button>
-          <button
-            type="button"
-            onClick={() => handleExamSwitch('SSC_CGL_TIER2')}
-            className={`cgl-seg-btn ${examKey === 'SSC_CGL_TIER2' ? 'active' : ''}`}
-          >
-            Tier-II
-          </button>
+            🔥 {streak > 0 ? `${streak} दिवस सलग` : '0 दिवस स्ट्रीक'}
+          </span>
+
+          <div className="cgl-segmented">
+            <button
+              type="button"
+              onClick={() => handleExamSwitch('SSC_CGL_TIER1')}
+              className={`cgl-seg-btn ${examKey === 'SSC_CGL_TIER1' ? 'active' : ''}`}
+            >
+              Tier-I
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExamSwitch('SSC_CGL_TIER2')}
+              className={`cgl-seg-btn ${examKey === 'SSC_CGL_TIER2' ? 'active' : ''}`}
+            >
+              Tier-II
+            </button>
+          </div>
         </div>
       </div>
 
@@ -204,6 +243,31 @@ const Dashboard = () => {
           </div>
         </div>
       </div>
+
+      {/* Compact 1-7-21 Revision Reminder Strip (only when topics are due!) */}
+      {dueRevisions.length > 0 && (
+        <div className="cgl-card-elevated" style={{ padding: '16px 20px', borderLeft: '4px solid #6366f1' }}>
+          <div className="cgl-section-label" style={{ marginBottom: '10px', fontSize: '0.92rem' }}>
+            🔄 आज 1-7-21 रिव्हिजनसाठी {dueRevisions.length} टॉपिक बाकी
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            {dueRevisions.map(rev => (
+              <button
+                key={`${rev.key}_${rev.milestone}`}
+                type="button"
+                onClick={() => handleCompleteRevision(rev)}
+                className="cgl-btn-ghost"
+                style={{ padding: '7px 12px', fontSize: '0.8rem', borderRadius: '10px' }}
+                title="उजळणी झाल्यावर क्लिक करा"
+              >
+                <span className="cgl-subject-tag" style={{ padding: '1px 6px' }}>Day {rev.milestone}</span>
+                <span>{rev.subtopic}</span>
+                <FiCheck size={13} color="var(--success)" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Tiny Smart Weak-Topic Alert (only when data exists) */}
       {topWeak && (

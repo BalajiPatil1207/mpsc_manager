@@ -895,6 +895,8 @@ const TakeTest = () => {
       const testHistory = JSON.parse(localStorage.getItem('mpsc_test_history') || '[]');
       const compactWrong = wrongQuestionsList.slice(0, 50).map(wq => ({
         question: wq.question || '',
+        options: Array.isArray(wq.options) ? [...wq.options] : [],
+        correctOption: typeof wq.correctOption === 'number' ? wq.correctOption : 0,
         subject: wq.subject || test.subject || 'SSC CGL',
         topic: test.topic || test.subject || 'SSC CGL',
         yourAnswer: Array.isArray(wq.options) && wq.userSelectedOption !== undefined ? (wq.options[wq.userSelectedOption] || '') : '',

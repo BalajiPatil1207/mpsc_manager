@@ -54,6 +54,214 @@ export const performFreshCglReset = () => {
   } catch (e) {}
 };
 
+// =======================================================
+// 1. 🔥 STUDY STREAK COUNTER (consecutive active days)
+// =======================================================
+const STREAK_KEY = 'cgl_study_active_days';
+
+export const recordStudyActivityToday = () => {
+  try {
+    const today = getTodayIso();
+    const raw = JSON.parse(localStorage.getItem(STREAK_KEY) || '[]');
+    const set = new Set(Array.isArray(raw) ? raw : []);
+    if (!set.has(today)) {
+      set.add(today);
+      // Keep last 120 days
+      const sorted = Array.from(set).sort().slice(-120);
+      localStorage.setItem(STREAK_KEY, JSON.stringify(sorted));
+    }
+  } catch {}
+};
+
+export const getStudyStreak = () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STREAK_KEY) || '[]');
+    const activeDays = new Set(Array.isArray(raw) ? raw : []);
+    // Also count dates present in test history
+    const hist = JSON.parse(localStorage.getItem('mpsc_test_history') || '[]');
+    if (Array.isArray(hist)) {
+      hist.forEach(h => {
+        if (h?.timestamp) {
+          const d = new Date(h.timestamp);
+          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          activeDays.add(iso);
+        }
+      });
+    }
+
+    let streak = 0;
+    const cursor = new Date();
+    const todayIso = getTodayIso();
+    // If user hasn't studied yet today, still show streak ending yesterday!
+    if (!activeDays.has(todayIso)) {
+      cursor.setDate(cursor.getDate() - 1);
+    }
+
+    for (let i = 0; i < 365; i++) {
+      const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+      if (activeDays.has(iso)) {
+        streak++;
+        cursor.setDate(cursor.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+    return streak;
+  } catch {
+    return 0;
+  }
+};
+
+// =======================================================
+// 2. 🔄 1-7-21 REVISION REMINDER (Inline Dashboard Strip)
+// =======================================================
+const REV_1721_DONE_KEY = 'cgl_1721_done_map';
+
+const getRevDoneMap = () => {
+  try {
+    return JSON.parse(localStorage.getItem(REV_1721_DONE_KEY) || '{}');
+  } catch {
+    return {};
+  }
+};
+
+export const getDue1721Revisions = () => {
+  const progress = getMicroSyllabusProgress();
+  const studied = progress.studied || {};
+  const doneMap = getRevDoneMap();
+  const now = Date.now();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const due = [];
+
+  Object.entries(studied).forEach(([key, meta]) => {
+    const ts = meta?.timestamp;
+    if (!ts) return;
+    const elapsedDays = Math.floor((now - ts) / DAY_MS);
+    const stagesDone = doneMap[key] || [];
+
+    // Check milestones: 1, 7, 21 days
+    for (const dayMilestone of [21, 7, 1]) {
+      if (elapsedDays >= dayMilestone && !stagesDone.includes(dayMilestone)) {
+        // Turn key back into readable label
+        const parts = key.split('__');
+        const subject = (parts[0] || '').replace(/_/g, ' ');
+        const subtopic = (parts[2] || parts[parts.length - 1] || key).replace(/_/g, ' ');
+        due.push({
+          key,
+          subject,
+          subtopic,
+          milestone: dayMilestone,
+          elapsedDays
+        });
+        break;
+      }
+    }
+  });
+
+  return due.sort((a, b) => b.milestone - a.milestone).slice(0, 6);
+};
+
+export const mark1721RevisionDone = (key, milestone) => {
+  const map = getRevDoneMap();
+  const existing = Array.isArray(map[key]) ? map[key] : [];
+  if (!existing.includes(milestone)) existing.push(milestone);
+  map[key] = existing;
+  try {
+    localStorage.setItem(REV_1721_DONE_KEY, JSON.stringify(map));
+    recordStudyActivityToday();
+  } catch {}
+  return getDue1721Revisions();
+};
+
+// =======================================================
+// 3. 📝 ERROR REASONS (संकल्पना चूक / घाई झाली / वाचायला चूक)
+// =======================================================
+const ERROR_REASONS_KEY = 'cgl_error_reasons';
+export const ERROR_REASON_OPTIONS = ['संकल्पना चूक', 'घाई झाली', 'वाचायला चूक'];
+
+export const getErrorReasonsMap = () => {
+  try {
+    return JSON.parse(localStorage.getItem(ERROR_REASONS_KEY) || '{}');
+  } catch {
+    return {};
+  }
+};
+
+export const setQuestionErrorReason = (questionText, reason) => {
+  const norm = (questionText || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!norm) return getErrorReasonsMap();
+  const map = getErrorReasonsMap();
+  if (map[norm] === reason) delete map[norm];
+  else map[norm] = reason;
+  try {
+    localStorage.setItem(ERROR_REASONS_KEY, JSON.stringify(map));
+  } catch {}
+  return map;
+};
+
+export const getErrorReasonCounts = (wrongList = []) => {
+  const map = getErrorReasonsMap();
+  const counts = { 'संकल्पना चूक': 0, 'घाई झाली': 0, 'वाचायला चूक': 0 };
+  wrongList.forEach(wq => {
+    const norm = (wq.question || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const r = map[norm];
+    if (r && counts[r] !== undefined) counts[r]++;
+  });
+  return counts;
+};
+
+// =======================================================
+// 4. ❌ ONE-CLICK RETRY TEST FROM WRONG QUESTIONS ONLY
+// =======================================================
+export const createWrongQuestionsRetryTest = (wrongList = []) => {
+  const seen = new Set();
+  const questions = [];
+
+  wrongList.forEach((wq) => {
+    if (!wq?.question || !Array.isArray(wq.options) || wq.options.length < 2) return;
+    const norm = wq.question.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (seen.has(norm)) return;
+    seen.add(norm);
+    questions.push({
+      question: wq.question,
+      options: [...wq.options],
+      correctOption: typeof wq.correctOption === 'number' ? wq.correctOption : 0,
+      explanation: wq.explanation || '',
+      subject: wq.subject || 'SSC CGL',
+      originalQIndex: questions.length
+    });
+  });
+
+  if (questions.length === 0) return null;
+
+  const id = `retry_wrong_${Date.now()}`;
+  const retryTest = {
+    id,
+    _id: id,
+    title: `चुकलेल्या प्रश्नांची रिव्हिजन (${questions.length} Qs)`,
+    subject: 'Wrong Questions Retry',
+    topic: 'फक्त चुकलेले प्रश्न पुन्हा सोडवा',
+    timeLimit: Math.max(5, Math.round(questions.length * 0.9)),
+    markingScheme: 'mpsc_rajyaseva',
+    marksPerQuestion: 2,
+    penaltyPerQuestion: 0.5,
+    totalMarks: questions.length * 2,
+    questions,
+    examTag: 'SSC_CGL_2027',
+    isRetryTest: true,
+    createdAt: new Date().toISOString(),
+    examDate: new Date().toLocaleDateString('mr-IN'),
+    attemptedBy: []
+  };
+
+  try {
+    const cached = JSON.parse(localStorage.getItem('mpsc_cached_mocks') || '[]');
+    localStorage.setItem('mpsc_cached_mocks', JSON.stringify([retryTest, ...cached]));
+  } catch {}
+
+  return retryTest;
+};
+
 export const ensureFreshCglWorkspace = () => {
   try {
     if (localStorage.getItem(FRESH_RESET_KEY) !== 'true') {
@@ -276,6 +484,7 @@ export const toggleDailyTargetItem = (key, examKey = 'SSC_CGL_TIER1') => {
   if (key.startsWith(REASONING_PRACTICE_PREFIX)) {
     const isNowDone = localStorage.getItem(key) !== 'true';
     localStorage.setItem(key, isNowDone ? 'true' : 'false');
+    if (isNowDone) recordStudyActivityToday();
     const updated = loadTodayTargets(examKey).map(item =>
       item.key === key ? { ...item, done: isNowDone } : item
     );
@@ -284,6 +493,7 @@ export const toggleDailyTargetItem = (key, examKey = 'SSC_CGL_TIER1') => {
   }
 
   const result = toggleSubtopicStatus(key, 'studied');
+  if (result.newVal) recordStudyActivityToday();
   const updated = loadTodayTargets(examKey).map(item =>
     item.key === key ? { ...item, done: result.newVal } : item
   );
