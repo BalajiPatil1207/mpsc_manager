@@ -25,7 +25,8 @@ import {
   toggleRoutineSlotDone,
   isRoutineAlarmEnabled,
   setRoutineAlarmEnabled,
-  playAlarmChime
+  startAlarmRing,
+  unlockAlarmAudio
 } from '../utils/routineTracker';
 import { requestNotificationPermission, sendPushNotification } from '../utils/notify';
 import {
@@ -91,20 +92,18 @@ const Dashboard = () => {
     setAlarmOn(next);
     setRoutineAlarmEnabled(next);
     if (next) {
+      unlockAlarmAudio();
       await requestNotificationPermission();
-      toast.success('🔔 Daily Routine & 6:00 AM Alarm ON!');
+      toast.success('🔔 सर्व 12 स्लॉट्स व 6:00 AM Alarm ON!');
     } else {
       toast('🔕 Alarm OFF');
     }
   };
 
   const handleTestAlarm = async () => {
+    unlockAlarmAudio();
     await requestNotificationPermission();
-    playAlarmChime(true);
-    sendPushNotification(
-      '⏰ Good Morning! 6:00 Zalet — Uth!',
-      'Anghol ani tayar hone chi vel zali! 6:30 pasun Square Cube & Vocab.'
-    );
+    startAlarmRing(DAILY_ROUTINE_SLOTS[0], sendPushNotification);
   };
 
   const handleToggleRoutine = (slotId) => {

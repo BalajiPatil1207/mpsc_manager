@@ -9,7 +9,7 @@ import { FiMenu, FiSun, FiMoon } from 'react-icons/fi';
 import Sidebar from './components/Sidebar';
 import BottomNav from './components/BottomNav';
 import { ensureFreshCglWorkspace } from './utils/dailyTargets';
-import { checkRoutineAlarmTick } from './utils/routineTracker';
+import { checkRoutineAlarmTick, unlockAlarmAudio, stopAlarmRing, startAlarmRing } from './utils/routineTracker';
 import { sendPushNotification } from './utils/notify';
 
 // One-time cleanup: clear all old MPSC cached tests/PYQs/983 solved questions so user starts 100% fresh for SSC CGL
@@ -54,6 +54,7 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth > 768);
   const [theme, setTheme] = useState('light');
   const [isSyncing, setIsSyncing] = useState(false);
+  const [ringingSlot, setRingingSlot] = useState(null);
 
   // Preload core 5 routes in idle time
   useEffect(() => {
@@ -81,12 +82,27 @@ function App() {
     // Background pre-warm backend server
     axios.get('https://mpsc-manager.onrender.com/api/health', { timeout: 8000 }).catch(() => {});
 
+    // Unlock browser Web Audio on first tap/click so alarms ring loudly
+    const handleUnlock = () => {
+      unlockAlarmAudio();
+      window.removeEventListener('pointerdown', handleUnlock);
+    };
+    window.addEventListener('pointerdown', handleUnlock, { once: true });
+
+    // Listen for ringing alarm overlay events
+    const onAlarmRing = (e) => setRingingSlot(e.detail || { id: 'r_wake', emoji: '⏰', label: '6:00 - 6:30', title: 'Uthne, anghol, tayar hone' });
+    window.addEventListener('cgl_alarm_ring', onAlarmRing);
+
     // 6:00 AM wake-up & daily routine slot alarm checker (fires across any open tab/page)
     checkRoutineAlarmTick(sendPushNotification);
     const alarmTimer = setInterval(() => {
       checkRoutineAlarmTick(sendPushNotification);
-    }, 20000);
-    return () => clearInterval(alarmTimer);
+    }, 15000);
+    return () => {
+      clearInterval(alarmTimer);
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('cgl_alarm_ring', onAlarmRing);
+    };
   }, []);
 
   const toggleTheme = () => {
@@ -166,6 +182,94 @@ function App() {
   return (
     <BrowserRouter>
       <Toaster position="top-right" reverseOrder={false} />
+      {/* Global Real Alarm Ringing Overlay (Stop / 5-min Snooze) */}
+      {ringingSlot && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 99999,
+            background: 'rgba(7, 9, 20, 0.86)',
+            backdropFilter: 'blur(16px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px'
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '400px',
+              borderRadius: '28px',
+              padding: '34px 26px',
+              textAlign: 'center',
+              background: 'linear-gradient(145deg, #1e1b4b, #0f172a)',
+              border: '2px solid #f97316',
+              boxShadow: '0 0 60px rgba(249, 115, 22, 0.45)',
+              color: '#fff'
+            }}
+          >
+            <div style={{ fontSize: '4rem', marginBottom: '10px', animation: 'pulse 0.8s infinite' }}>
+              {ringingSlot.emoji || '⏰'}
+            </div>
+            <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#fdba74', letterSpacing: '1.2px', textTransform: 'uppercase' }}>
+              {ringingSlot.label} • ALARM RINGING
+            </div>
+            <h2 style={{ margin: '10px 0 8px', fontSize: '1.5rem', fontWeight: 800 }}>
+              {ringingSlot.title}
+            </h2>
+            <p style={{ margin: '0 0 24px', fontSize: '0.9rem', color: 'rgba(226,232,240,0.82)' }}>
+              {ringingSlot.id === 'r_wake'
+                ? 'Good Morning! Uth, anghol ani tayar hone chi vel zali!'
+                : 'Aata ya slot chi vel zali ahe. Chala suru karu!'}
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  stopAlarmRing();
+                  setRingingSlot(null);
+                }}
+                style={{
+                  padding: '14px',
+                  borderRadius: '14px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+                  color: '#fff',
+                  fontSize: '1rem',
+                  fontWeight: 800,
+                  cursor: 'pointer'
+                }}
+              >
+                🛑 Stop Alarm
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const slotCopy = { ...ringingSlot };
+                  stopAlarmRing();
+                  setRingingSlot(null);
+                  toast('⏰ 5 मिनिटांनी पुन्हा अलार्म वाजेल!', { icon: '😴' });
+                  setTimeout(() => startAlarmRing(slotCopy, sendPushNotification), 5 * 60 * 1000);
+                }}
+                style={{
+                  padding: '12px',
+                  borderRadius: '14px',
+                  border: '1px solid rgba(255,255,255,0.22)',
+                  background: 'rgba(255,255,255,0.1)',
+                  color: '#fff',
+                  fontSize: '0.92rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                💤 5 Min Snooze
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/test/:testId" element={<TakeTest />} />

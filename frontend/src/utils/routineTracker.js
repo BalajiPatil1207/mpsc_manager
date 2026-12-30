@@ -1,4 +1,4 @@
-// Daily Routine & 6:00 AM Smart Alarm / Notification Scheduler
+// Daily Routine & Real Repeating Alarm / Notification Scheduler (All 12 Slots)
 
 export const DAILY_ROUTINE_SLOTS = [
   { id: 'r_wake', start: '06:00', end: '06:30', label: '6:00 - 6:30', title: 'Uthne, anghol, tayar hone', emoji: '⏰', category: 'routine' },
@@ -18,6 +18,10 @@ export const DAILY_ROUTINE_SLOTS = [
 const ROUTINE_DONE_PREFIX = 'cgl_routine_done_';
 const ALARM_ENABLED_KEY = 'cgl_routine_alarm_enabled';
 const LAST_FIRED_KEY = 'cgl_routine_last_fired';
+
+let sharedAudioCtx = null;
+let ringIntervalId = null;
+let ringAutoStopTimer = null;
 
 export const getTodayRoutineDateKey = () => {
   const d = new Date();
@@ -68,27 +72,103 @@ export const setRoutineAlarmEnabled = (enabled) => {
   } catch {}
 };
 
-// Gentle rising alarm chime using Web Audio API (no external audio file needed!)
-export const playAlarmChime = (isWakeup = false) => {
+// Unlock Web Audio on first user interaction so alarms never get silently blocked by Chrome/Android
+export const unlockAlarmAudio = () => {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const notes = isWakeup ? [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5] : [587.33, 880];
-    notes.forEach((freq, idx) => {
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx) {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+};
+
+const playSingleAlarmBurst = (isWakeup = false) => {
+  try {
+    const ctx = unlockAlarmAudio();
+    if (!ctx) return;
+    // Crisp digital alarm cadence: beep-beep-beep-beep
+    const freqs = isWakeup ? [980, 1240, 980, 1240] : [880, 1046, 880];
+    freqs.forEach((freq, idx) => {
+      const startAt = ctx.currentTime + idx * 0.16;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.22);
-      gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.22);
-      gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + idx * 0.22 + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.22 + 0.45);
+      osc.type = isWakeup ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, startAt);
+      gain.gain.setValueAtTime(0.001, startAt);
+      gain.gain.exponentialRampToValueAtTime(isWakeup ? 0.35 : 0.25, startAt + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.13);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + idx * 0.22);
-      osc.stop(ctx.currentTime + idx * 0.22 + 0.5);
+      osc.start(startAt);
+      osc.stop(startAt + 0.14);
     });
   } catch {}
+};
+
+export const stopAlarmRing = () => {
+  if (ringIntervalId) {
+    clearInterval(ringIntervalId);
+    ringIntervalId = null;
+  }
+  if (ringAutoStopTimer) {
+    clearTimeout(ringAutoStopTimer);
+    ringAutoStopTimer = null;
+  }
+  try {
+    if (navigator.vibrate) navigator.vibrate(0);
+  } catch {}
+};
+
+// Starts a real looping phone-like alarm ringtone until stopped (auto-stops after 45s)
+export const startAlarmRing = (slot, sendNotificationFn) => {
+  stopAlarmRing();
+  const isWakeup = slot?.id === 'r_wake';
+
+  // Play immediately + repeat every 1.4s
+  playSingleAlarmBurst(isWakeup);
+  ringIntervalId = setInterval(() => {
+    playSingleAlarmBurst(isWakeup);
+    try {
+      if (navigator.vibrate) navigator.vibrate([350, 150, 350]);
+    } catch {}
+  }, 1400);
+
+  // Vibrate on mobile right away
+  try {
+    if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]);
+  } catch {}
+
+  // Auto-stop safety after 45s
+  ringAutoStopTimer = setTimeout(() => {
+    stopAlarmRing();
+  }, 45000);
+
+  const notifTitle = isWakeup
+    ? '⏰ Good Morning! 6:00 Zalet — Uth!'
+    : `${slot.emoji} ${slot.label} — ${slot.title}`;
+  const notifBody = isWakeup
+    ? 'Anghol ani tayar hone chi vel zali! 6:30 pasun Square Cube & Vocab.'
+    : `Aata "${slot.title}" chi vel zali ahe. Chala suru karu!`;
+
+  if (sendNotificationFn) {
+    sendNotificationFn(notifTitle, notifBody);
+  }
+
+  // Trigger visual ringing overlay across the app
+  try {
+    window.dispatchEvent(new CustomEvent('cgl_alarm_ring', { detail: slot }));
+  } catch {}
+};
+
+export const playAlarmChime = (isWakeup = false) => {
+  playSingleAlarmBurst(isWakeup);
 };
 
 export const checkRoutineAlarmTick = (sendNotificationFn) => {
@@ -107,18 +187,6 @@ export const checkRoutineAlarmTick = (sendNotificationFn) => {
     localStorage.setItem(LAST_FIRED_KEY, fireToken);
   } catch {}
 
-  const isWakeup = slot.id === 'r_wake';
-  playAlarmChime(isWakeup);
-
-  const notifTitle = isWakeup
-    ? '⏰ Good Morning! 6:00 Zalet — Uth!'
-    : `${slot.emoji} ${slot.label} — ${slot.title}`;
-  const notifBody = isWakeup
-    ? 'Anghol ani tayar hone chi vel zali! 6:30 pasun Square Cube & Vocab.'
-    : `Aata "${slot.title}" chi vel zali ahe. Chala suru karu!`;
-
-  if (sendNotificationFn) {
-    sendNotificationFn(notifTitle, notifBody);
-  }
+  startAlarmRing(slot, sendNotificationFn);
   return slot;
 };

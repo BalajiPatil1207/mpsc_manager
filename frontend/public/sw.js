@@ -10,7 +10,7 @@ self.addEventListener('push', function(event) {
     requireInteraction: true // keeps banner open until dismissed by user if supported
   };
   event.waitUntil(
-    self.registration.showNotification(data.title || 'MahaPrep AI', options)
+    self.registration.showNotification(data.title || 'CGLPrep OS Alarm', options)
   );
 });
 
