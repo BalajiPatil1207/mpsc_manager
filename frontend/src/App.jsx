@@ -9,6 +9,8 @@ import { FiMenu, FiSun, FiMoon } from 'react-icons/fi';
 import Sidebar from './components/Sidebar';
 import BottomNav from './components/BottomNav';
 import { ensureFreshCglWorkspace } from './utils/dailyTargets';
+import { checkRoutineAlarmTick } from './utils/routineTracker';
+import { sendPushNotification } from './utils/notify';
 
 // One-time cleanup: clear all old MPSC cached tests/PYQs/983 solved questions so user starts 100% fresh for SSC CGL
 ensureFreshCglWorkspace();
@@ -78,6 +80,13 @@ function App() {
 
     // Background pre-warm backend server
     axios.get('https://mpsc-manager.onrender.com/api/health', { timeout: 8000 }).catch(() => {});
+
+    // 6:00 AM wake-up & daily routine slot alarm checker (fires across any open tab/page)
+    checkRoutineAlarmTick(sendPushNotification);
+    const alarmTimer = setInterval(() => {
+      checkRoutineAlarmTick(sendPushNotification);
+    }, 20000);
+    return () => clearInterval(alarmTimer);
   }, []);
 
   const toggleTheme = () => {

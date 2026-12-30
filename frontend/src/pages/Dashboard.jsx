@@ -14,8 +14,20 @@ import {
   FiCalendar,
   FiCheckCircle,
   FiClock,
-  FiAlertTriangle
+  FiAlertTriangle,
+  FiBell,
+  FiBellOff
 } from 'react-icons/fi';
+import {
+  DAILY_ROUTINE_SLOTS,
+  getActiveRoutineSlotId,
+  getRoutineDoneMap,
+  toggleRoutineSlotDone,
+  isRoutineAlarmEnabled,
+  setRoutineAlarmEnabled,
+  playAlarmChime
+} from '../utils/routineTracker';
+import { requestNotificationPermission, sendPushNotification } from '../utils/notify';
 import {
   loadTodayTargets,
   refreshTodayTargets,
@@ -49,6 +61,9 @@ const Dashboard = () => {
   const [showFullSyllabus, setShowFullSyllabus] = useState(false);
   const [expandedSubjects, setExpandedSubjects] = useState({});
   const [searchQuery, setSearchQuery] = useState('');
+  const [routineDone, setRoutineDone] = useState(() => getRoutineDoneMap());
+  const [activeSlotId, setActiveSlotId] = useState(() => getActiveRoutineSlotId());
+  const [alarmOn, setAlarmOn] = useState(() => isRoutineAlarmEnabled());
 
   useEffect(() => {
     const sync = () => {
@@ -57,15 +72,45 @@ const Dashboard = () => {
       setStreak(getStudyStreak());
       setDueRevisions(getDue1721Revisions());
     };
+    const slotTimer = setInterval(() => {
+      setActiveSlotId(getActiveRoutineSlotId());
+    }, 30000);
     window.addEventListener('storage', sync);
     window.addEventListener('mpsc_test_submitted', sync);
     window.addEventListener('focus', sync);
     return () => {
+      clearInterval(slotTimer);
       window.removeEventListener('storage', sync);
       window.removeEventListener('mpsc_test_submitted', sync);
       window.removeEventListener('focus', sync);
     };
   }, []);
+
+  const handleToggleAlarm = async () => {
+    const next = !alarmOn;
+    setAlarmOn(next);
+    setRoutineAlarmEnabled(next);
+    if (next) {
+      await requestNotificationPermission();
+      toast.success('🔔 Daily Routine & 6:00 AM Alarm ON!');
+    } else {
+      toast('🔕 Alarm OFF');
+    }
+  };
+
+  const handleTestAlarm = async () => {
+    await requestNotificationPermission();
+    playAlarmChime(true);
+    sendPushNotification(
+      '⏰ Good Morning! 6:00 Zalet — Uth!',
+      'Anghol ani tayar hone chi vel zali! 6:30 pasun Square Cube & Vocab.'
+    );
+  };
+
+  const handleToggleRoutine = (slotId) => {
+    const next = toggleRoutineSlotDone(slotId);
+    setRoutineDone({ ...next });
+  };
 
   const syllabus = useMemo(
     () => getMicroSyllabusData(examKey).filter(s => !s.subject.includes('बुद्धिमत्ता') && !s.subject.includes('तर्कशक्ति')),
@@ -298,6 +343,61 @@ const Dashboard = () => {
           </span>
         </div>
       )}
+
+      {/* Exact Daily Routine (6:00 AM Wake-up & Alarm Alerts) */}
+      <div className="cgl-card-elevated">
+        <div className="cgl-editor-header" style={{ marginBottom: '14px' }}>
+          <div>
+            <div className="cgl-section-label" style={{ marginBottom: '2px', fontSize: '1.05rem' }}>
+              ⏰ माझे रोजचे वेळापत्रक (6:00 AM – 8:30+)
+            </div>
+            <div className="cgl-muted-sm">
+              आत्ताची वेळ हायलाइट होते • ब्राउझर / App उघडे असताना 6:00 AM ला अलार्म व नोटिफिकेशन येईल.
+            </div>
+          </div>
+
+          <div className="cgl-row-gap-sm">
+            <button type="button" onClick={handleTestAlarm} className="cgl-btn-chip">
+              🔊 Test 6 AM
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleAlarm}
+              className={alarmOn ? 'cgl-btn-primary' : 'cgl-btn-ghost'}
+              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+            >
+              {alarmOn ? <FiBell size={14} /> : <FiBellOff size={14} />}
+              {alarmOn ? 'Alarm ON' : 'Alarm OFF'}
+            </button>
+          </div>
+        </div>
+
+        <div className="routine-grid">
+          {DAILY_ROUTINE_SLOTS.map((slot) => {
+            const isNow = activeSlotId === slot.id;
+            const isDone = Boolean(routineDone[slot.id]);
+            return (
+              <button
+                key={slot.id}
+                type="button"
+                onClick={() => handleToggleRoutine(slot.id)}
+                className={`routine-slot ${isNow ? 'now' : ''} ${isDone ? 'done' : ''}`}
+              >
+                <span className="cgl-check-circle" style={{ width: '24px', height: '24px' }}>
+                  {isDone && <FiCheck size={13} strokeWidth={3} />}
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="routine-time-badge">
+                    {slot.emoji} {slot.label}
+                    {isNow && <span className="routine-now-pill">NOW</span>}
+                  </div>
+                  <div className="routine-title">{slot.title}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Today's Tasks Card (includes daily Reasoning Practice Set!) */}
       <div className="cgl-card-elevated">

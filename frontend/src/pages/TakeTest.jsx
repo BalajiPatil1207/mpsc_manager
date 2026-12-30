@@ -403,6 +403,7 @@ const TakeTest = () => {
   // State
   const [answers, setAnswers] = useState({});
   const [reviews, setReviews] = useState({}); // { questionIndex: boolean }
+  const [visited, setVisited] = useState({ 0: true }); // Track visited questions for Red/White palette
   const [timeLeft, setTimeLeft] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
@@ -1473,6 +1474,309 @@ const TakeTest = () => {
            style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
          />
          <button onClick={() => setShowSuccessVideo(false)} style={{ position: 'absolute', top: '20px', right: '20px', background: 'rgba(255, 255, 255, 0.15)', backdropFilter: 'blur(10px)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', padding: '8px 16px', borderRadius: '20px', cursor: 'pointer', zIndex: 100000, fontSize: '0.875rem' }}>Skip</button>
+      </div>
+    );
+  }
+
+  // 🎯 REAL SSC CGL / CBT EXAM SCREEN (1 Question at a time + Right Palette + Live Counts)
+  if (!submitted && Array.isArray(test.questions) && test.questions.length > 0) {
+    const totalQs = test.questions.length;
+    const safeIdx = Math.min(Math.max(0, activeQuestion), totalQs - 1);
+    const currentQ = test.questions[safeIdx];
+
+    const goToQuestion = (nextIdx) => {
+      const target = Math.min(Math.max(0, nextIdx), totalQs - 1);
+      setActiveQuestion(target);
+      setVisited(prev => (prev[target] ? prev : { ...prev, [target]: true }));
+    };
+
+    const handleSaveAndNext = () => {
+      if (answers[safeIdx] === undefined) {
+        setVisited(prev => ({ ...prev, [safeIdx]: true }));
+      }
+      if (safeIdx < totalQs - 1) {
+        goToQuestion(safeIdx + 1);
+      } else {
+        setShowExitConfirmModal(true);
+      }
+    };
+
+    const handleMarkReviewAndNext = () => {
+      setReviews(prev => ({ ...prev, [safeIdx]: !prev[safeIdx] }));
+      setVisited(prev => ({ ...prev, [safeIdx]: true }));
+      if (safeIdx < totalQs - 1) {
+        goToQuestion(safeIdx + 1);
+      }
+    };
+
+    const handleClearResponse = () => {
+      setAnswers(prev => {
+        const next = { ...prev };
+        delete next[safeIdx];
+        return next;
+      });
+      setVisited(prev => ({ ...prev, [safeIdx]: true }));
+    };
+
+    // Live Palette Counts
+    let solvedCount = 0;
+    let unsolvedCount = 0;
+    let reviewCount = 0;
+    let notVisitedCount = 0;
+
+    for (let i = 0; i < totalQs; i++) {
+      const isAns = answers[i] !== undefined;
+      const isRev = Boolean(reviews[i]);
+      const isVis = Boolean(visited[i]) || i === safeIdx;
+      if (isRev) {
+        reviewCount++;
+      } else if (isAns) {
+        solvedCount++;
+      } else if (isVis) {
+        unsolvedCount++;
+      } else {
+        notVisitedCount++;
+      }
+    }
+
+    return (
+      <div className="cbt-shell">
+        {/* Top Bar: Title + Decreasing Timer + Finish */}
+        <header className="cbt-topbar">
+          <div className="cbt-topbar-left">
+            <button
+              type="button"
+              className="cbt-back-btn"
+              onClick={() => setShowExitConfirmModal(true)}
+              title="Back"
+            >
+              <FiArrowLeft size={18} />
+            </button>
+            <h2 className="cbt-title">{test.title || 'SSC CGL Test'}</h2>
+          </div>
+
+          <div className="cbt-topbar-right">
+            <div className={`cbt-timer ${timeLeft < 60 ? 'danger' : ''}`}>
+              <span>⏱</span>
+              <span>{formatTime(timeLeft)}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowExitConfirmModal(true)}
+              className="cbt-finish-top-btn"
+            >
+              Finish
+            </button>
+          </div>
+        </header>
+
+        {/* Main Split Body: Single Question (Left) + Palette with Counts (Right) */}
+        <div className="cbt-body">
+          <section className="cbt-question-pane">
+            <div className="cbt-q-header">
+              <span className="cbt-q-number">
+                Question {safeIdx + 1} / {totalQs}
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = markingScheme === 'group_c' ? 'mpsc_rajyaseva' : 'group_c';
+                    setMarkingScheme(next);
+                  }}
+                  className="cbt-scheme-pill"
+                  title="Marking Scheme बदला"
+                >
+                  {markingScheme === 'group_c' ? '+1 / -0.25' : '+2 / -0.5'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingQuestionModalData({
+                    qIndex: safeIdx,
+                    originalQIndex: currentQ.originalQIndex !== undefined ? currentQ.originalQIndex : safeIdx,
+                    question: currentQ.question,
+                    options: currentQ.options || [],
+                    correctOption: currentQ.correctOption,
+                    explanation: currentQ.explanation || ''
+                  })}
+                  className="cbt-btn"
+                  style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                  title="प्रश्न एडिट करा"
+                >
+                  <FiEdit size={13} /> Edit
+                </button>
+              </div>
+            </div>
+
+            <div className="cbt-q-content">
+              <p className="cbt-q-text">{currentQ.question}</p>
+
+              <div className="cbt-options">
+                {(currentQ.options || []).map((opt, oIndex) => {
+                  const isSelected = answers[safeIdx] === oIndex;
+                  return (
+                    <button
+                      key={oIndex}
+                      type="button"
+                      onClick={() => {
+                        handleSelect(safeIdx, oIndex);
+                        setVisited(prev => ({ ...prev, [safeIdx]: true }));
+                      }}
+                      className={`cbt-option ${isSelected ? 'selected' : ''}`}
+                    >
+                      <span className="cbt-opt-letter">{String.fromCharCode(65 + oIndex)}</span>
+                      <span style={{ flex: 1 }}>{opt}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Bottom Controls: Prev / Clear / Review / Save & Next / Finish */}
+            <div className="cbt-bottom-bar">
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => goToQuestion(safeIdx - 1)}
+                  disabled={safeIdx === 0}
+                  className="cbt-btn"
+                >
+                  <FiArrowLeft size={14} /> Prev
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearResponse}
+                  disabled={answers[safeIdx] === undefined}
+                  className="cbt-btn"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={handleMarkReviewAndNext}
+                  className="cbt-btn purple"
+                >
+                  <FiBookmark size={14} /> {reviews[safeIdx] ? 'Unmark' : 'Review'}
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={handleSaveAndNext}
+                  className="cbt-btn save-next"
+                >
+                  {safeIdx === totalQs - 1 ? 'Save & Finish' : 'Save & Next'} <FiArrowRight size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowExitConfirmModal(true)}
+                  className="cbt-btn finish"
+                >
+                  Finish
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* Right Side Question Palette with Live Counts */}
+          <aside className="cbt-palette-pane">
+            <div className="cbt-counts-grid">
+              <div className="cbt-count-box">
+                <span>Total</span>
+                <span className="cbt-count-dot total">{totalQs}</span>
+              </div>
+              <div className="cbt-count-box">
+                <span>Solved</span>
+                <span className="cbt-count-dot green">{solvedCount}</span>
+              </div>
+              <div className="cbt-count-box">
+                <span>Unsolved</span>
+                <span className="cbt-count-dot red">{unsolvedCount}</span>
+              </div>
+              <div className="cbt-count-box">
+                <span>Review</span>
+                <span className="cbt-count-dot purple">{reviewCount}</span>
+              </div>
+              <div className="cbt-count-box" style={{ gridColumn: '1 / -1' }}>
+                <span>Not Visited</span>
+                <span className="cbt-count-dot white">{notVisitedCount}</span>
+              </div>
+            </div>
+
+            <div className="cbt-palette-title">Questions Palette</div>
+            <div className="cbt-boxes-grid">
+              {test.questions.map((_, idx) => {
+                const isAns = answers[idx] !== undefined;
+                const isRev = Boolean(reviews[idx]);
+                const isVis = Boolean(visited[idx]) || idx === safeIdx;
+
+                let cls = 'cbt-box';
+                if (isRev) cls += isAns ? ' review review-answered' : ' review';
+                else if (isAns) cls += ' solved';
+                else if (isVis) cls += ' unsolved';
+                if (idx === safeIdx) cls += ' active';
+
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => goToQuestion(idx)}
+                    className={cls}
+                    title={`Question ${idx + 1}`}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+        </div>
+
+        {/* Finish / Submit Confirmation Modal */}
+        {showExitConfirmModal && (
+          <div className="modal-overlay" onClick={() => setShowExitConfirmModal(false)}>
+            <div className="modal-content" onClick={e => e.stopPropagation()} style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', maxWidth: '420px', textAlign: 'center', borderRadius: '20px', padding: '24px' }}>
+              <h3 style={{ margin: '0 0 10px', fontSize: '1.25rem', fontWeight: 800 }}>टेस्ट सबमिट करायची का?</h3>
+              <p className="cgl-muted-sm" style={{ marginBottom: '18px', fontSize: '0.9rem', lineHeight: 1.5 }}>
+                Total: <strong>{totalQs}</strong> • Solved: <strong style={{ color: '#16a34a' }}>{solvedCount}</strong> • Unsolved: <strong style={{ color: '#dc2626' }}>{unsolvedCount}</strong> • Review: <strong style={{ color: '#7c3aed' }}>{reviewCount}</strong>
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => { setShowExitConfirmModal(false); handleSubmit(); }}
+                  className="cbt-btn save-next"
+                  style={{ justifyContent: 'center', padding: '12px' }}
+                >
+                  ✅ होय, Finish व निकाल पहा
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowExitConfirmModal(false); navigate(-1); }}
+                  className="cbt-btn"
+                  style={{ justifyContent: 'center', padding: '10px' }}
+                >
+                  नंतर सुरू ठेवा (Save & Exit)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowExitConfirmModal(false)}
+                  className="cbt-btn"
+                  style={{ justifyContent: 'center', border: 'none', background: 'transparent' }}
+                >
+                  टेस्ट सुरू ठेवा
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <EditQuestionModal
+          isOpen={Boolean(editingQuestionModalData)}
+          onClose={() => setEditingQuestionModalData(null)}
+          initialData={editingQuestionModalData}
+          onSave={handleSaveQuestionEdit}
+        />
       </div>
     );
   }
