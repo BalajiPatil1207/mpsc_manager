@@ -218,11 +218,11 @@ const TestMaker = () => {
       return toast.error('कृपया वैध JSON प्रश्न पेस्ट करा!');
     }
 
-    const finalTitle = testTitle.trim() || detectedMeta?.test_name || `${testSubject} टेस्ट (${parsedQuestions.length} Qs)`;
-    const finalTopic = testTopic.trim() || testSubject;
-    const finalTimeLimit = detectedMeta?.total_time_minutes > 0 && !testTitle.trim()
+    const finalTitle = detectedMeta?.test_name || testTitle.trim() || `${testSubject} टेस्ट (${parsedQuestions.length} Qs)`;
+    const finalTopic = parsedQuestions[0]?.chapter || testTopic.trim() || testSubject;
+    const finalTimeLimit = detectedMeta?.total_time_minutes > 0
       ? detectedMeta.total_time_minutes
-      : Math.max(1, Number(timeLimit) || detectedMeta?.total_time_minutes || parsedQuestions.length);
+      : Math.max(5, Number(timeLimit) || parsedQuestions.length);
 
     const detectedNeg = detectedMeta?.negative_marking;
     const effectiveScheme = detectedNeg === 0.25 ? 'group_c' : detectedNeg === 0.5 ? 'mpsc_rajyaseva' : markingScheme;
@@ -312,7 +312,6 @@ const TestMaker = () => {
             type="button"
             onClick={() => {
               setJsonInput(SAMPLE_SSC_CGL_JSON);
-              if (!testTitle) setTestTitle('SSC CGL Quick Sample Test');
               toast.success('नमुना JSON लोड झाले!');
             }}
             className="cgl-btn-ghost"
@@ -354,78 +353,12 @@ const TestMaker = () => {
         </div>
       )}
 
-      {/* Main Split Card Layout */}
-      <div className="cgl-card-elevated">
-        <div className="cgl-section-label">१. टेस्ट तपशील</div>
-        <div className="cgl-form-grid">
-          <div className="cgl-field">
-            <label>टेस्टचे नाव (Title)</label>
-            <input
-              type="text"
-              placeholder="उदा. Percentage PYQ Set 1"
-              value={testTitle}
-              onChange={(e) => setTestTitle(e.target.value)}
-              className="cgl-input"
-            />
-          </div>
-
-          <div className="cgl-field">
-            <label>विषय (Subject)</label>
-            <select
-              value={testSubject}
-              onChange={(e) => setTestSubject(e.target.value)}
-              className="cgl-input"
-            >
-              {SUBJECT_OPTIONS.map(sub => (
-                <option key={sub} value={sub}>{sub}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="cgl-field">
-            <label>उपविषय (Topic)</label>
-            <input
-              type="text"
-              placeholder="उदा. Profit & Loss / Articles"
-              value={testTopic}
-              onChange={(e) => setTestTopic(e.target.value)}
-              className="cgl-input"
-            />
-          </div>
-
-          <div className="cgl-field-row">
-            <div className="cgl-field">
-              <label>वेळ (मिनिटे)</label>
-              <input
-                type="number"
-                min="1"
-                value={timeLimit}
-                onChange={(e) => setTimeLimit(e.target.value)}
-                className="cgl-input"
-              />
-            </div>
-
-            <div className="cgl-field">
-              <label>मार्किंग स्कीम</label>
-              <select
-                value={markingScheme}
-                onChange={(e) => setMarkingScheme(e.target.value)}
-                className="cgl-input"
-              >
-                <option value="mpsc_rajyaseva">CGL +2 / -0.5</option>
-                <option value="group_c">+1 / -0.25</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* JSON Editor Card */}
+      {/* JSON Editor Card (Everything auto-detected directly from JSON!) */}
       <div className="cgl-card-elevated">
         <div className="cgl-editor-header">
           <div className="cgl-editor-title-row">
             <FiCode size={18} color="var(--accent-primary)" />
-            <span>२. प्रश्न JSON पेस्ट करा</span>
+            <span>JSON पेस्ट करा — नाव, वेळ, मार्किंग व विषय आपोआप घेते</span>
             {parsedQuestions.length > 0 && (
               <span className="cgl-pill-success">
                 <FiCheckCircle size={13} /> {parsedQuestions.length} प्रश्न रेडी
