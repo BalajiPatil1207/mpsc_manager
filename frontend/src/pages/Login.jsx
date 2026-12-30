@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { auth } from '../firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { toast } from 'react-hot-toast';
-import { FiEye, FiEyeOff } from 'react-icons/fi';
+import { FiEye, FiEyeOff, FiTarget, FiMail, FiLock, FiArrowRight, FiZap } from 'react-icons/fi';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -14,81 +14,90 @@ const Login = () => {
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    if(!email || !password) return toast.error("All fields are required!");
+    if (!email || !password) return toast.error('All fields are required!');
     setLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      toast.success("Login successful!");
+      toast.success('Welcome back to CGLPrep OS!');
       navigate('/');
-    } catch (err) {
-      toast.error("Invalid credentials or user not found.");
+    } catch {
+      toast.error('Invalid credentials or user not found.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', background: 'var(--bg-primary)', padding: '16px' }}>
-      <div className="glass-panel flex-col gap-4" style={{ width: '100%', maxWidth: '400px', padding: '24px' }}>
-        <h2 className="heading-gradient" style={{ fontSize: '2rem', textAlign: 'center' }}>Study OS</h2>
-        <p style={{ color: 'var(--text-secondary)', textAlign: 'center', marginBottom: '16px' }}>Welcome back! Login to continue.</p>
-        
-        <form onSubmit={handleLogin} className="flex-col gap-4">
-          <input 
-            type="email" 
-            placeholder="Email Address" 
-            className="glass-card" 
-            style={{ padding: '12px', color: 'var(--text-primary)', background: 'var(--glass-bg)', border: '1px solid var(--border-color)', outline: 'none' }}
-            value={email} onChange={(e) => setEmail(e.target.value)}
-          />
-          <div style={{ position: 'relative', width: '100%' }}>
+    <div className="auth-shell">
+      <div className="auth-orb auth-orb-1" />
+      <div className="auth-orb auth-orb-2" />
+
+      <div className="auth-card">
+        <div className="auth-brand">
+          <div className="auth-brand-mark">
+            <FiTarget size={26} />
+          </div>
+          <div>
+            <div className="auth-brand-name">CGLPrep OS</div>
+            <div className="auth-brand-sub">SSC CGL 2027 • Smart Study Cockpit</div>
+          </div>
+        </div>
+
+        <h1 className="auth-title">Welcome back</h1>
+        <p className="auth-subtitle">Sign in to continue your daily routine, tests & deep analysis.</p>
+
+        <form onSubmit={handleLogin} className="auth-form">
+          <div className="auth-input-wrap">
+            <FiMail className="auth-input-icon" size={17} />
+            <input
+              type="email"
+              placeholder="Email Address"
+              className="auth-input"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
+          <div className="auth-input-wrap">
+            <FiLock className="auth-input-icon" size={17} />
             <input
               type={showPassword ? 'text' : 'password'}
               placeholder="Password"
-              className="glass-card"
-              style={{ width: '100%', padding: '12px 44px 12px 12px', color: 'var(--text-primary)', background: 'var(--glass-bg)', border: '1px solid var(--border-color)', outline: 'none' }}
-              value={password} onChange={(e) => setPassword(e.target.value)}
+              className="auth-input has-toggle"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
             />
             <button
               type="button"
-              onClick={() => setShowPassword((visible) => !visible)}
+              onClick={() => setShowPassword(v => !v)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              title={showPassword ? 'Hide password' : 'Show password'}
-              style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', border: 0, padding: '4px', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+              className="auth-eye-btn"
             >
-              {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+              {showPassword ? <FiEyeOff size={17} /> : <FiEye size={17} />}
             </button>
           </div>
-          <button type="submit" disabled={loading} className="btn btn-primary" style={{ padding: '12px', fontSize: '1rem', marginTop: '8px' }}>
-            {loading ? 'Logging in...' : 'Login'}
+
+          <button type="submit" disabled={loading} className="auth-submit-btn">
+            {loading ? 'Signing in...' : <>Sign In <FiArrowRight size={17} /></>}
           </button>
-          
-          <button 
-            type="button" 
+
+          <div className="auth-divider"><span>OR</span></div>
+
+          <button
+            type="button"
             onClick={() => {
               localStorage.setItem('guest_user', 'true');
               window.location.href = '/';
-            }} 
-            className="btn" 
-            style={{ 
-              padding: '12px', 
-              fontSize: '0.95rem', 
-              background: 'rgba(255, 255, 255, 0.06)', 
-              color: 'var(--text-primary)',
-              border: '1px solid var(--border-color)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px'
             }}
+            className="auth-demo-btn"
           >
-            ⚡ Demo Mode / तात्काळ सुरू करा
+            <FiZap size={16} /> Continue in Instant Mode
           </button>
         </form>
-        
-        <p style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
-          Don't have an account? <Link to="/register" style={{ color: 'var(--accent-primary)', textDecoration: 'none' }}>Sign Up</Link>
-        </p>
+
+        <div className="auth-footer">
+          Don't have an account? <Link to="/register">Create account</Link>
+        </div>
       </div>
     </div>
   );
