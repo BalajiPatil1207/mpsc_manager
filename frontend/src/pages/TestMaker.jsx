@@ -16,38 +16,58 @@ import {
 } from 'react-icons/fi';
 import { auth } from '../firebase';
 
-const SAMPLE_SSC_CGL_JSON = `[
-  {
-    "subject": "Maths",
-    "chapter": "Percentage",
-    "topic": "Election",
-    "difficulty": "Medium",
-    "question": "एक चुनाव में दो उम्मीदवार थे। विजेता को 60% मत मिले और वह 200 मतों से जीता। कुल मत कितने थे?",
-    "options": ["800", "1000", "1200", "1500"],
-    "correct_answer": "B",
-    "explanation": "अंतर = 60% - 40% = 20% = 200 ⇒ कुल मत (100%) = 1000."
-  },
-  {
-    "subject": "GK",
-    "chapter": "Polity",
-    "topic": "Fundamental Rights",
-    "difficulty": "Easy",
-    "question": "भारतीय संविधान के किस अनुच्छेद में अस्पृश्यता का उन्मूलन दिया गया है?",
-    "options": ["अनुच्छेद 14", "अनुच्छेद 15", "अनुच्छेद 17", "अनुच्छेद 21"],
-    "correct_answer": "C",
-    "explanation": "अनुच्छेद 17 अस्पृश्यता के उन्मूलन से संबंधित है।"
-  },
-  {
-    "subject": "English",
-    "chapter": "Vocabulary",
-    "topic": "Synonyms",
-    "difficulty": "Easy",
-    "question": "Choose the correct synonym of 'ABUNDANT':",
-    "options": ["Scarce", "Plentiful", "Tiny", "Brief"],
-    "correct_answer": "B",
-    "explanation": "Abundant means existing in large quantities — Plentiful."
-  }
-]`;
+const SAMPLE_SSC_CGL_JSON = `{
+  "test_name": "SSC CGL Mock Test 1",
+  "date": "2027-01-01",
+  "total_time_minutes": 60,
+  "negative_marking": 0.5,
+  "questions": [
+    {
+      "id": 1,
+      "subject": "Maths",
+      "chapter": "Algebra",
+      "topic": "x + 1/x",
+      "difficulty": "Medium",
+      "question": "यदि x + 1/x = 3 तो x^3 + 1/x^3 = ?",
+      "options": ["18", "27", "36", "9"],
+      "correct_answer": 0,
+      "explanation": "x^3 + 1/x^3 = (x + 1/x)^3 - 3(x + 1/x) = 27 - 9 = 18"
+    },
+    {
+      "id": 2,
+      "subject": "GK",
+      "chapter": "Ancient History",
+      "topic": "Sindhu Ghati",
+      "difficulty": "Easy",
+      "question": "सिंधु घाटी सभ्यता में जुते हुए खेत का प्रमाण कहाँ मिला?",
+      "options": ["लोथल", "कालीबंगन", "धोलावीरा", "राखीगढ़ी"],
+      "correct_answer": 1,
+      "explanation": "कालीबंगन में जुते हुए खेत के प्रमाण मिले हैं।"
+    },
+    {
+      "id": 3,
+      "subject": "Reasoning",
+      "chapter": "Number Series",
+      "topic": "Double Series",
+      "difficulty": "Easy",
+      "question": "3, 7, 15, 31, ?",
+      "options": ["47", "63", "62", "55"],
+      "correct_answer": 1,
+      "explanation": "हर संख्या x2 + 1 हो रही है, 31 x 2 + 1 = 63"
+    },
+    {
+      "id": 4,
+      "subject": "English",
+      "chapter": "Vocabulary",
+      "topic": "Synonym",
+      "difficulty": "Easy",
+      "question": "Synonym of Happy?",
+      "options": ["Sad", "Joyful", "Angry", "Tired"],
+      "correct_answer": 1,
+      "explanation": "Happy का synonym Joyful है।"
+    }
+  ]
+}`;
 
 const SUBJECT_OPTIONS = [
   'Maths',
@@ -59,21 +79,28 @@ const SUBJECT_OPTIONS = [
 ];
 
 const AI_PROMPT_TEMPLATE = (subject, topic) =>
-  `Generate 15 SSC CGL 2027 PYQ-style MCQs on Subject: "${subject}", Chapter/Topic: "${topic}".
-Return ONLY a valid JSON array (no markdown outside JSON) with these EXACT fields:
-[
-  {
-    "subject": "${subject}",
-    "chapter": "Chapter name (e.g. Percentage, Geometry, Polity)",
-    "topic": "Specific topic (e.g. Election, Articles)",
-    "difficulty": "Easy | Medium | Hard",
-    "question": "Question text here",
-    "options": ["Option A", "Option B", "Option C", "Option D"],
-    "correct_answer": "B",
-    "explanation": "Short clear explanation"
-  }
-]
-Rules: correct_answer must be "A", "B", "C", or "D".`;
+  `Generate 25 SSC CGL 2027 PYQ-style MCQs on Subject: "${subject}", Topic: "${topic}".
+Return ONLY a valid JSON object (no extra text or markdown outside JSON) in this EXACT format:
+{
+  "test_name": "SSC CGL ${subject} Test",
+  "date": "${new Date().toISOString().split('T')[0]}",
+  "total_time_minutes": 30,
+  "negative_marking": 0.5,
+  "questions": [
+    {
+      "id": 1,
+      "subject": "${subject}",
+      "chapter": "Chapter name",
+      "topic": "Specific topic",
+      "difficulty": "Easy | Medium | Hard",
+      "question": "Question text here",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correct_answer": 0,
+      "explanation": "Short clear explanation"
+    }
+  ]
+}
+Rules: correct_answer must be an integer: 0 for A, 1 for B, 2 for C, 3 for D.`;
 
 const sanitizeJsonInput = (raw) =>
   (raw || '')
@@ -99,18 +126,36 @@ const TestMaker = () => {
   const [createdLink, setCreatedLink] = useState('');
   const [createdId, setCreatedId] = useState('');
 
-  // Live JSON validation & parsing
-  const { parsedQuestions, parseError } = useMemo(() => {
+  // Live JSON validation & parsing (supports BOTH exact object { test_name, date, total_time_minutes, negative_marking, questions } AND plain array [...])
+  const { parsedQuestions, detectedMeta, parseError } = useMemo(() => {
     const cleaned = sanitizeJsonInput(jsonInput);
-    if (!cleaned) return { parsedQuestions: [], parseError: null };
+    if (!cleaned) return { parsedQuestions: [], detectedMeta: null, parseError: null };
     try {
       const data = JSON.parse(cleaned);
-      if (!Array.isArray(data)) {
-        return { parsedQuestions: [], parseError: 'JSON एक Array ([ ... ]) असणे आवश्यक आहे.' };
+      let rawList = [];
+      let meta = null;
+
+      if (Array.isArray(data)) {
+        rawList = data;
+      } else if (data && typeof data === 'object' && Array.isArray(data.questions)) {
+        rawList = data.questions;
+        meta = {
+          test_name: data.test_name ? String(data.test_name).trim() : '',
+          date: data.date ? String(data.date).trim() : '',
+          total_time_minutes: Number(data.total_time_minutes) || 0,
+          negative_marking: data.negative_marking !== undefined ? Number(data.negative_marking) : null
+        };
+      } else {
+        return {
+          parsedQuestions: [],
+          detectedMeta: null,
+          parseError: 'JSON मध्ये { "test_name": "...", "questions": [...] } ऑब्जेक्ट किंवा [...] अ‍ॅरे असणे आवश्यक आहे.'
+        };
       }
+
       const valid = [];
-      for (let i = 0; i < data.length; i++) {
-        const q = data[i];
+      for (let i = 0; i < rawList.length; i++) {
+        const q = rawList[i];
         if (!q || typeof q !== 'object') continue;
         const questionText = (q.question || q.q || '').toString().trim();
         const opts = Array.isArray(q.options) ? q.options.map(o => String(o)) : [];
@@ -129,6 +174,7 @@ const TestMaker = () => {
         }
         if (questionText && opts.length >= 2) {
           valid.push({
+            id: q.id !== undefined ? q.id : i + 1,
             question: questionText,
             options: opts,
             correctOption: Math.max(0, Math.min(opts.length - 1, Number(ans) || 0)),
@@ -141,13 +187,13 @@ const TestMaker = () => {
         }
       }
       if (valid.length === 0) {
-        return { parsedQuestions: [], parseError: 'वैध प्रश्न सापडले नाहीत. प्रत्येक ऑब्जेक्टमध्ये "question" आणि "options" असू द्या.' };
+        return { parsedQuestions: [], detectedMeta: meta, parseError: 'वैध प्रश्न सापडले नाहीत. प्रत्येक ऑब्जेक्टमध्ये "question" आणि "options" असू द्या.' };
       }
-      return { parsedQuestions: valid, parseError: null };
+      return { parsedQuestions: valid, detectedMeta: meta, parseError: null };
     } catch (err) {
-      return { parsedQuestions: [], parseError: `JSON सिंटॅक्स चूक: ${err.message}` };
+      return { parsedQuestions: [], detectedMeta: null, parseError: `JSON सिंटॅक्स चूक: ${err.message}` };
     }
-  }, [jsonInput, testSubject]);
+  }, [jsonInput, testSubject, testTopic]);
 
   const handleFormatJson = () => {
     const cleaned = sanitizeJsonInput(jsonInput);
@@ -172,11 +218,20 @@ const TestMaker = () => {
       return toast.error('कृपया वैध JSON प्रश्न पेस्ट करा!');
     }
 
-    const finalTitle = testTitle.trim() || `${testSubject} टेस्ट (${parsedQuestions.length} Qs)`;
+    const finalTitle = testTitle.trim() || detectedMeta?.test_name || `${testSubject} टेस्ट (${parsedQuestions.length} Qs)`;
     const finalTopic = testTopic.trim() || testSubject;
-    const isTier1 = markingScheme === 'mpsc_rajyaseva';
+    const finalTimeLimit = detectedMeta?.total_time_minutes > 0 && !testTitle.trim()
+      ? detectedMeta.total_time_minutes
+      : Math.max(1, Number(timeLimit) || detectedMeta?.total_time_minutes || parsedQuestions.length);
+
+    const detectedNeg = detectedMeta?.negative_marking;
+    const effectiveScheme = detectedNeg === 0.25 ? 'group_c' : detectedNeg === 0.5 ? 'mpsc_rajyaseva' : markingScheme;
+    const isTier1 = effectiveScheme === 'mpsc_rajyaseva';
     const marksPerQ = isTier1 ? 2 : 1;
-    const penaltyPerQ = isTier1 ? 0.5 : 0.25;
+    const penaltyPerQ = detectedNeg !== null && detectedNeg !== undefined ? detectedNeg : (isTier1 ? 0.5 : 0.25);
+
+    const uniqueSubjects = new Set(parsedQuestions.map(q => q.subject).filter(Boolean));
+    const finalSubject = uniqueSubjects.size > 1 ? 'Full Mock (Mixed)' : (Array.from(uniqueSubjects)[0] || testSubject);
 
     setIsSubmitting(true);
     const toastId = toast.loading('टेस्ट सेव्ह होत आहे...');
@@ -186,14 +241,15 @@ const TestMaker = () => {
 
     const testPayload = {
       title: finalTitle,
-      subject: testSubject,
+      subject: finalSubject,
       topic: finalTopic,
-      timeLimit: Math.max(1, Number(timeLimit) || parsedQuestions.length),
-      markingScheme,
+      timeLimit: finalTimeLimit,
+      markingScheme: effectiveScheme,
       marksPerQuestion: marksPerQ,
       penaltyPerQuestion: penaltyPerQ,
       totalMarks: parsedQuestions.length * marksPerQ,
       questions: parsedQuestions,
+      examDate: detectedMeta?.date || new Date().toLocaleDateString('mr-IN'),
       examTag: 'SSC_CGL_2027',
       createdAt: new Date().toISOString(),
       createdBy: auth.currentUser?.uid || 'anonymous',
@@ -400,10 +456,20 @@ const TestMaker = () => {
         <textarea
           value={jsonInput}
           onChange={(e) => setJsonInput(e.target.value)}
-          placeholder={`[\n  {\n    "subject": "Maths",\n    "chapter": "Percentage",\n    "topic": "Election",\n    "difficulty": "Medium",\n    "question": "तुमचा प्रश्न येथे लिहा...",\n    "options": ["A", "B", "C", "D"],\n    "correct_answer": "B",\n    "explanation": "थोडक्यात स्पष्टीकरण"\n  }\n]`}
+          placeholder={`{\n  "test_name": "SSC CGL Mock Test 1",\n  "date": "2027-01-01",\n  "total_time_minutes": 60,\n  "negative_marking": 0.5,\n  "questions": [\n    {\n      "id": 1,\n      "subject": "Maths",\n      "chapter": "Algebra",\n      "topic": "x + 1/x",\n      "difficulty": "Medium",\n      "question": "प्रश्न...",\n      "options": ["A", "B", "C", "D"],\n      "correct_answer": 0,\n      "explanation": "स्पष्टीकरण..."\n    }\n  ]\n}`}
           spellCheck={false}
           className="cgl-json-textarea"
         />
+
+        {detectedMeta && parsedQuestions.length > 0 && (
+          <div style={{ marginTop: '10px', padding: '10px 14px', borderRadius: '10px', background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.28)', fontSize: '0.82rem', display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+            <strong>📌 Auto-Detected:</strong>
+            {detectedMeta.test_name && <span>{detectedMeta.test_name}</span>}
+            {detectedMeta.date && <span>• {detectedMeta.date}</span>}
+            {detectedMeta.total_time_minutes > 0 && <span>• ⏱ {detectedMeta.total_time_minutes} min</span>}
+            {detectedMeta.negative_marking !== null && <span>• -{detectedMeta.negative_marking} negative</span>}
+          </div>
+        )}
 
         {parseError && (
           <div className="cgl-error-box">
