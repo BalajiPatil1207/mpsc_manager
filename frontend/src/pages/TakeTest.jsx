@@ -13,6 +13,7 @@ import OmrSheetView from '../components/OmrSheetView';
 import EditQuestionModal from '../components/EditQuestionModal';
 import { MPSC_SEED_MOCKS } from '../data/mpscMockTestsSeed';
 import { recordTestXp } from '../utils/xpTracker';
+import { recordQuestionAttempts } from '../utils/deepAnalysis';
 
 // --- TEST SCORING & PERSISTENT OVERRIDES ENGINE ---
 export const calculateTestScore = (questionsList = [], userAnswers = {}, scheme = 'group_c') => {
@@ -404,6 +405,7 @@ const TakeTest = () => {
   const [answers, setAnswers] = useState({});
   const [reviews, setReviews] = useState({}); // { questionIndex: boolean }
   const [visited, setVisited] = useState({ 0: true }); // Track visited questions for Red/White palette
+  const [questionTimes, setQuestionTimes] = useState({}); // Per-question seconds spent
   const [timeLeft, setTimeLeft] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
@@ -702,7 +704,13 @@ const TakeTest = () => {
 
   useEffect(() => {
     if (timeLeft > 0 && !submitted) {
-      const timerId = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+      const timerId = setTimeout(() => {
+        setTimeLeft(timeLeft - 1);
+        setQuestionTimes(prev => ({
+          ...prev,
+          [activeQuestion]: (prev[activeQuestion] || 0) + 1
+        }));
+      }, 1000);
       return () => clearTimeout(timerId);
     } else if (timeLeft === 0 && test && !submitted) {
       handleSubmit(); // Auto submit
@@ -934,6 +942,19 @@ const TakeTest = () => {
           solvedList.push(testId);
           localStorage.setItem('mpsc_solved_tests', JSON.stringify(solvedList));
         }
+      } catch (e) {}
+
+      // Record EVERY question attempt (correct / wrong / skipped, exact timeSeconds, subject/chapter/topic/difficulty) + 3-7-21 re-ask queue
+      try {
+        recordQuestionAttempts({
+          testId,
+          testTitle: test.title || 'SSC CGL Test',
+          testSubject: test.subject || 'SSC CGL',
+          testTopic: test.topic || test.subject || 'SSC CGL',
+          questions: test.questions || [],
+          answers,
+          questionTimes
+        });
       } catch (e) {}
 
       window.dispatchEvent(new Event('mpsc_test_submitted'));
@@ -1395,6 +1416,8 @@ const TakeTest = () => {
     setTest(prev => ({ ...prev, questions: freshQuestions }));
     setAnswers({});
     setReviews({});
+    setVisited({ 0: true });
+    setQuestionTimes({});
     setSubmitted(false);
     setShowAnswers(false);
     setScore(0);
@@ -1576,8 +1599,16 @@ const TakeTest = () => {
             <div className="cbt-q-header">
               <span className="cbt-q-number">
                 Question {safeIdx + 1} / {totalQs}
+                {currentQ.subject && (
+                  <span style={{ marginLeft: '8px', fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: '6px', background: 'rgba(99,102,241,0.12)', color: '#6366f1' }}>
+                    {currentQ.subject}{currentQ.chapter ? ` • ${currentQ.chapter}` : ''}
+                  </span>
+                )}
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                  ⏱ {questionTimes[safeIdx] || 0}s
+                </span>
                 <button
                   type="button"
                   onClick={() => {

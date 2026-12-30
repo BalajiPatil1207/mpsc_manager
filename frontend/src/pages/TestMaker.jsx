@@ -18,51 +18,62 @@ import { auth } from '../firebase';
 
 const SAMPLE_SSC_CGL_JSON = `[
   {
-    "question": "यदि किसी संख्या का 25%, 75 है, तो उस संख्या का 40% कितना होगा?",
-    "options": ["100", "120", "150", "180"],
-    "correctOption": 1,
-    "explanation": "25% = 75 ⇒ 100% = 300 ⇒ 40% = 0.4 × 300 = 120."
+    "subject": "Maths",
+    "chapter": "Percentage",
+    "topic": "Election",
+    "difficulty": "Medium",
+    "question": "एक चुनाव में दो उम्मीदवार थे। विजेता को 60% मत मिले और वह 200 मतों से जीता। कुल मत कितने थे?",
+    "options": ["800", "1000", "1200", "1500"],
+    "correct_answer": "B",
+    "explanation": "अंतर = 60% - 40% = 20% = 200 ⇒ कुल मत (100%) = 1000."
   },
   {
+    "subject": "GK",
+    "chapter": "Polity",
+    "topic": "Fundamental Rights",
+    "difficulty": "Easy",
     "question": "भारतीय संविधान के किस अनुच्छेद में अस्पृश्यता का उन्मूलन दिया गया है?",
     "options": ["अनुच्छेद 14", "अनुच्छेद 15", "अनुच्छेद 17", "अनुच्छेद 21"],
-    "correctOption": 2,
+    "correct_answer": "C",
     "explanation": "अनुच्छेद 17 अस्पृश्यता के उन्मूलन से संबंधित है।"
   },
   {
+    "subject": "English",
+    "chapter": "Vocabulary",
+    "topic": "Synonyms",
+    "difficulty": "Easy",
     "question": "Choose the correct synonym of 'ABUNDANT':",
     "options": ["Scarce", "Plentiful", "Tiny", "Brief"],
-    "correctOption": 1,
+    "correct_answer": "B",
     "explanation": "Abundant means existing in large quantities — Plentiful."
   }
 ]`;
 
 const SUBJECT_OPTIONS = [
-  'मात्रात्मक अभियोग्यता',
-  'सामान्य बुद्धिमत्ता और तर्क',
-  'English Comprehension',
-  'भारतीय राजव्यवस्था',
-  'इतिहास',
-  'भूगोल',
-  'सामान्य विज्ञान',
-  'अर्थव्यवस्था',
-  'स्टैटिक जीके और समसामयिकी',
-  'कंप्यूटर ज्ञान मॉड्यूल',
+  'Maths',
+  'Reasoning',
+  'English',
+  'GK',
+  'Computer',
   'Full Mock (Mixed)'
 ];
 
 const AI_PROMPT_TEMPLATE = (subject, topic) =>
-  `Generate 15 SSC CGL 2027 PYQ-style MCQs on Subject: "${subject}", Topic: "${topic}".
-Return ONLY a valid JSON array (no markdown text outside JSON) in this exact format:
+  `Generate 15 SSC CGL 2027 PYQ-style MCQs on Subject: "${subject}", Chapter/Topic: "${topic}".
+Return ONLY a valid JSON array (no markdown outside JSON) with these EXACT fields:
 [
   {
+    "subject": "${subject}",
+    "chapter": "Chapter name (e.g. Percentage, Geometry, Polity)",
+    "topic": "Specific topic (e.g. Election, Articles)",
+    "difficulty": "Easy | Medium | Hard",
     "question": "Question text here",
     "options": ["Option A", "Option B", "Option C", "Option D"],
-    "correctOption": 0,
+    "correct_answer": "B",
     "explanation": "Short clear explanation"
   }
 ]
-Rules: correctOption must be 0, 1, 2, or 3.`;
+Rules: correct_answer must be "A", "B", "C", or "D".`;
 
 const sanitizeJsonInput = (raw) =>
   (raw || '')
@@ -103,14 +114,18 @@ const TestMaker = () => {
         if (!q || typeof q !== 'object') continue;
         const questionText = (q.question || q.q || '').toString().trim();
         const opts = Array.isArray(q.options) ? q.options.map(o => String(o)) : [];
-        let ans = q.correctOption ?? q.correctAnswerIndex ?? q.answer ?? 0;
+        let ans = q.correct_answer ?? q.correctOption ?? q.correctAnswerIndex ?? q.answer ?? 0;
         if (typeof ans === 'string') {
           const u = ans.trim().toUpperCase();
           if (u === 'A') ans = 0;
           else if (u === 'B') ans = 1;
           else if (u === 'C') ans = 2;
           else if (u === 'D') ans = 3;
-          else ans = parseInt(u, 10) || 0;
+          else {
+            const matchIdx = opts.findIndex(o => o.trim().toLowerCase() === ans.trim().toLowerCase());
+            if (matchIdx !== -1) ans = matchIdx;
+            else ans = parseInt(u, 10) || 0;
+          }
         }
         if (questionText && opts.length >= 2) {
           valid.push({
@@ -118,7 +133,10 @@ const TestMaker = () => {
             options: opts,
             correctOption: Math.max(0, Math.min(opts.length - 1, Number(ans) || 0)),
             explanation: (q.explanation || '').toString().trim(),
-            subject: q.subject || testSubject
+            subject: (q.subject || testSubject || 'General').toString().trim(),
+            chapter: (q.chapter || testTopic || q.subject || testSubject || 'General').toString().trim(),
+            topic: (q.topic || q.chapter || testTopic || 'General').toString().trim(),
+            difficulty: (q.difficulty || 'Medium').toString().trim()
           });
         }
       }
@@ -382,7 +400,7 @@ const TestMaker = () => {
         <textarea
           value={jsonInput}
           onChange={(e) => setJsonInput(e.target.value)}
-          placeholder={`[\n  {\n    "question": "तुमचा प्रश्न येथे लिहा...",\n    "options": ["पर्याय A", "पर्याय B", "पर्याय C", "पर्याय D"],\n    "correctOption": 0,\n    "explanation": "थोडक्यात स्पष्टीकरण"\n  }\n]`}
+          placeholder={`[\n  {\n    "subject": "Maths",\n    "chapter": "Percentage",\n    "topic": "Election",\n    "difficulty": "Medium",\n    "question": "तुमचा प्रश्न येथे लिहा...",\n    "options": ["A", "B", "C", "D"],\n    "correct_answer": "B",\n    "explanation": "थोडक्यात स्पष्टीकरण"\n  }\n]`}
           spellCheck={false}
           className="cgl-json-textarea"
         />
@@ -432,6 +450,12 @@ const TestMaker = () => {
             <div className="cgl-preview-list">
               {parsedQuestions.slice(0, 20).map((q, idx) => (
                 <div key={idx} className="cgl-preview-item">
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+                    <span className="cgl-subject-tag">{q.subject}</span>
+                    {q.chapter && <span className="cgl-subject-tag" style={{ background: 'rgba(16,185,129,0.12)', color: '#059669' }}>{q.chapter}</span>}
+                    {q.topic && q.topic !== q.chapter && <span className="cgl-muted-sm">• {q.topic}</span>}
+                    {q.difficulty && <span className="cgl-muted-sm" style={{ marginLeft: 'auto', fontWeight: 700 }}>{q.difficulty}</span>}
+                  </div>
                   <div className="cgl-preview-q">
                     <span className="cgl-q-num">Q{idx + 1}.</span> {q.question}
                   </div>

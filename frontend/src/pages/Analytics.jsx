@@ -1,117 +1,33 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-hot-toast';
 import {
-  FiCheckCircle,
-  FiTarget,
-  FiBookOpen,
-  FiPlusCircle,
   FiBarChart2,
-  FiClock,
-  FiAlertTriangle,
+  FiBookOpen,
+  FiTarget,
+  FiPlusCircle,
   FiPlay,
-  FiXCircle
+  FiClock,
+  FiRefreshCw,
+  FiTrendingUp,
+  FiTrendingDown,
+  FiAlertTriangle,
+  FiCheckCircle
 } from 'react-icons/fi';
 import {
-  getTestCounts,
-  getWeakTopicsSummary,
-  ERROR_REASON_OPTIONS,
-  getErrorReasonsMap,
-  setQuestionErrorReason,
-  getErrorReasonCounts,
-  createWrongQuestionsRetryTest
-} from '../utils/dailyTargets';
-import { toast } from 'react-hot-toast';
-
-const getSpeedMeta = (sec) => {
-  if (!sec || sec <= 0) return null;
-  if (sec <= 36) return { label: `${sec}s/Q छान वेग`, color: '#10b981' };
-  if (sec <= 50) return { label: `${sec}s/Q मध्यम`, color: '#f59e0b' };
-  return { label: `${sec}s/Q वेळ जास्त`, color: '#ef4444' };
-};
-
-const loadAnalyticsData = () => {
-  let history = [];
-  try {
-    const raw = JSON.parse(localStorage.getItem('mpsc_test_history') || '[]');
-    if (Array.isArray(raw)) history = raw;
-  } catch {}
-
-  const counts = getTestCounts();
-  const weakData = getWeakTopicsSummary();
-
-  const totalTests = history.length;
-  let totalCorrect = 0;
-  let totalWrong = 0;
-  let accSum = 0;
-  let totalPenalty = 0;
-  let speedSum = 0;
-  let speedCount = 0;
-  const bySubject = {};
-
-  history.forEach(t => {
-    const c = Number(t.correctCount) || 0;
-    const w = Number(t.wrongCount) || 0;
-    const acc = Number(t.accuracy) || 0;
-    totalCorrect += c;
-    totalWrong += w;
-    accSum += acc;
-    totalPenalty += Number(t.penaltyScore) || 0;
-    if (Number(t.avgSecondsPerQ) > 0) {
-      speedSum += Number(t.avgSecondsPerQ);
-      speedCount++;
-    }
-
-    const sub = (t.subject || 'SSC CGL').trim();
-    if (!bySubject[sub]) {
-      bySubject[sub] = { subject: sub, tests: 0, correct: 0, wrong: 0, accSum: 0 };
-    }
-    bySubject[sub].tests += 1;
-    bySubject[sub].correct += c;
-    bySubject[sub].wrong += w;
-    bySubject[sub].accSum += acc;
-  });
-
-  const avgAccuracy = totalTests > 0 ? Math.round(accSum / totalTests) : 0;
-  const avgSecPerQ = speedCount > 0 ? Math.round(speedSum / speedCount) : 0;
-  const subjectRows = Object.values(bySubject)
-    .map(s => ({ ...s, avgAcc: Math.round(s.accSum / s.tests) }))
-    .sort((a, b) => a.avgAcc - b.avgAcc); // Weakest first so user sees what needs work!
-
-  const recentTrend = [...history].slice(0, 8).reverse();
-
-  return {
-    history,
-    counts,
-    totalTests,
-    avgAccuracy,
-    avgSecPerQ,
-    totalCorrect,
-    totalWrong,
-    totalPenalty: Number(totalPenalty.toFixed(2)),
-    subjectRows,
-    recentTrend,
-    weakTopics: weakData.weakTopics,
-    recentWrong: weakData.recentWrong
-  };
-};
-
-const getAccColor = (acc) => {
-  if (acc >= 75) return '#10b981';
-  if (acc >= 50) return '#f59e0b';
-  return '#ef4444';
-};
+  computeDeepAnalysis,
+  ERROR_TYPES,
+  tagAttemptErrorType,
+  buildReaskTest
+} from '../utils/deepAnalysis';
 
 const Analytics = () => {
   const navigate = useNavigate();
   const [tick, setTick] = useState(0);
   const [showAllWrong, setShowAllWrong] = useState(false);
-  const [reasonMap, setReasonMap] = useState(() => getErrorReasonsMap());
 
   useEffect(() => {
-    const refresh = () => {
-      setTick(t => t + 1);
-      setReasonMap(getErrorReasonsMap());
-    };
+    const refresh = () => setTick(t => t + 1);
     window.addEventListener('storage', refresh);
     window.addEventListener('mpsc_test_submitted', refresh);
     return () => {
@@ -120,235 +36,223 @@ const Analytics = () => {
     };
   }, []);
 
-  const data = useMemo(() => loadAnalyticsData(), [tick]);
-  const visibleWrong = showAllWrong ? data.recentWrong : data.recentWrong.slice(0, 5);
-  const reasonCounts = useMemo(() => getErrorReasonCounts(data.recentWrong), [data.recentWrong, reasonMap]);
-  const retryableCount = data.recentWrong.filter(w => Array.isArray(w.options) && w.options.length >= 2).length;
+  const report = useMemo(() => computeDeepAnalysis(), [tick]);
 
-  const handleSetReason = (questionText, reason) => {
-    const updated = setQuestionErrorReason(questionText, reason);
-    setReasonMap({ ...updated });
+  const handleTagError = (attemptId, errorType) => {
+    tagAttemptErrorType(attemptId, errorType);
+    setTick(t => t + 1);
   };
 
-  const handleRetryWrong = () => {
-    const retryTest = createWrongQuestionsRetryTest(data.recentWrong);
-    if (!retryTest) {
-      return toast.error('नवीन टेस्ट सोडवल्यानंतर चुकलेल्या प्रश्नांची थेट टेस्ट तयार होईल!');
-    }
-    toast.success(`🎯 ${retryTest.questions.length} चुकलेल्या प्रश्नांची टेस्ट सुरू होत आहे!`);
-    navigate(`/test/${retryTest.id}`);
+  const handleStartReaskTest = (items, label) => {
+    const testObj = buildReaskTest(items);
+    if (!testObj) return toast.error('रिव्हिजनसाठी प्रश्न उपलब्ध नाहीत!');
+    toast.success(`🎯 ${label} (${testObj.questions.length} Qs) सुरू होत आहे!`);
+    navigate(`/test/${testObj.id}`);
   };
+
+  const visibleWrong = showAllWrong ? report.wrongAttempts : report.wrongAttempts.slice(0, 8);
 
   return (
     <div className="cgl-page">
-      {/* Clean Header */}
+      {/* Header */}
       <div className="cgl-hero-header accent-violet">
         <div>
-          <span className="cgl-eyebrow">MAJHE KY CHUKTEY? • ANALYSIS</span>
-          <h1 className="cgl-page-title">ॲनालिसिस</h1>
+          <span className="cgl-eyebrow">QUESTION-LEVEL DEEP ANALYSIS</span>
+          <h1 className="cgl-page-title">खरे ॲनालिसिस</h1>
           <p className="cgl-page-subtitle">
-            कोणता टॉपिक कच्चा आहे, किती टेस्ट बाकी आहेत आणि तुमचं नक्की काय चुकतंय ते एकाच ठिकाणी.
+            Subject • Chapter • Attempt Rate • Speed • Daily Graph • 3-7-21 Chuklele Prashna Revision
           </p>
         </div>
 
         <div className="cgl-header-actions">
           <button type="button" onClick={() => navigate('/practice')} className="cgl-btn-ghost">
-            <FiBookOpen size={14} /> टेस्ट सोडवा
+            <FiBookOpen size={14} /> Solve Test
           </button>
           <button type="button" onClick={() => navigate('/mock')} className="cgl-btn-primary">
-            <FiTarget size={14} /> साप्ताहिक मॉक
+            <FiTarget size={14} /> Weekly Mock
           </button>
         </div>
       </div>
 
-      {/* 4 Crisp KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
-        <div className="cgl-kpi-card clickable" onClick={() => navigate('/practice')}>
-          <div className="cgl-kpi-icon" style={{ background: 'rgba(16,185,129,0.14)', color: '#10b981' }}>
-            <FiCheckCircle size={21} />
-          </div>
-          <div>
-            <div className="cgl-kpi-label">सोडवलेल्या टेस्ट</div>
-            <div className="cgl-kpi-value" style={{ color: '#10b981' }}>{data.counts.solved}</div>
-            <div className="cgl-kpi-sub">एकूण: {data.counts.total}</div>
-          </div>
-        </div>
-
-        <div className="cgl-kpi-card clickable" onClick={() => navigate('/practice')}>
-          <div className="cgl-kpi-icon" style={{ background: 'rgba(245,158,11,0.14)', color: '#f59e0b' }}>
-            <FiClock size={21} />
-          </div>
-          <div>
-            <div className="cgl-kpi-label">बाकी टेस्ट</div>
-            <div className="cgl-kpi-value" style={{ color: '#f59e0b' }}>{data.counts.unsolved}</div>
-            <div className="cgl-kpi-sub">सोडवायच्या बाकी</div>
-          </div>
-        </div>
-
-        <div className="cgl-kpi-card">
-          <div
-            className="cgl-kpi-icon"
-            style={{
-              background: `${getAccColor(data.avgAccuracy)}20`,
-              color: getAccColor(data.avgAccuracy)
-            }}
-          >
-            <FiBarChart2 size={21} />
-          </div>
-          <div>
-            <div className="cgl-kpi-label">सरासरी अचूकता</div>
-            <div className="cgl-kpi-value">{data.avgAccuracy}%</div>
-            <div className="cgl-kpi-sub">
-              {data.avgSecPerQ > 0 ? `⚡ ${data.avgSecPerQ}s/Q` : data.totalTests > 0 ? 'सराव सुरू' : 'डेटा नाही'}
-            </div>
-          </div>
-        </div>
-
-        <div className="cgl-kpi-card">
-          <div className="cgl-kpi-icon" style={{ background: 'rgba(239,68,68,0.12)', color: '#ef4444' }}>
-            <FiXCircle size={21} />
-          </div>
-          <div>
-            <div className="cgl-kpi-label">बरोबर / चुकीचे</div>
-            <div className="cgl-kpi-value" style={{ fontSize: '1.3rem' }}>
-              <span style={{ color: '#10b981' }}>{data.totalCorrect}</span>
-              <span style={{ color: 'var(--text-muted)', margin: '0 6px', fontWeight: 500 }}>/</span>
-              <span style={{ color: '#ef4444' }}>{data.totalWrong}</span>
-            </div>
-            <div className="cgl-kpi-sub">निगेटिव्ह: -{data.totalPenalty}</div>
-          </div>
-        </div>
-      </div>
-
-      {data.totalTests === 0 ? (
+      {/* Empty State */}
+      {report.total === 0 ? (
         <div className="cgl-card-elevated" style={{ textAlign: 'center', padding: '48px 24px' }}>
           <div style={{
-            width: '62px',
-            height: '62px',
+            width: '64px',
+            height: '64px',
             borderRadius: '18px',
-            background: 'rgba(99,102,241,0.12)',
-            color: '#6366f1',
+            background: 'rgba(139,92,246,0.14)',
+            color: '#7c3aed',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             margin: '0 auto 14px'
           }}>
-            <FiBarChart2 size={28} />
+            <FiBarChart2 size={30} />
           </div>
-          <h2 style={{ margin: '0 0 8px', fontSize: '1.2rem', fontWeight: 800 }}>
-            अजून एकही टेस्ट सोडवलेली नाही
+          <h2 style={{ margin: '0 0 8px', fontSize: '1.25rem', fontWeight: 800 }}>
+            अजून Question-Level डेटा नाही
           </h2>
-          <p className="cgl-muted-sm" style={{ maxWidth: '400px', margin: '0 auto 20px', fontSize: '0.88rem', lineHeight: 1.5 }}>
-            पहिली टेस्ट सोडवताच कोणता टॉपिक कच्चा आहे आणि तुमचं काय चुकतंय ते येथे स्पष्ट दिसेल.
+          <p className="cgl-muted-sm" style={{ maxWidth: '430px', margin: '0 auto 20px', fontSize: '0.9rem', lineHeight: 1.55 }}>
+            आता नवीन JSON फॉरमॅटमध्ये (<code>subject, chapter, topic, difficulty, correct_answer</code>) टेस्ट बनवून सोडवा — प्रत्येक प्रश्नाची अचूक माहिती व 3-7-21 रिव्हिजन येथे आपोआप तयार होईल!
           </p>
           <div className="cgl-row-gap-sm" style={{ justifyContent: 'center' }}>
             <button type="button" onClick={() => navigate('/test-maker')} className="cgl-btn-primary">
-              <FiPlusCircle size={15} /> JSON टेस्ट बनवा
+              <FiPlusCircle size={15} /> Create JSON Test
             </button>
             <button type="button" onClick={() => navigate('/practice')} className="cgl-btn-ghost">
-              <FiBookOpen size={15} /> टेस्ट सोडवा
+              <FiBookOpen size={15} /> Solve Test
             </button>
           </div>
         </div>
       ) : (
         <>
-          {/* 1. WEAK TOPICS: कोणता टॉपिक कच्चा आहे? */}
-          <div className="cgl-card-elevated">
-            <div className="cgl-section-label">
-              <FiAlertTriangle color="#ef4444" /> कोणता टॉपिक / अभ्यास कच्चा आहे?
-            </div>
-            {data.weakTopics.length === 0 ? (
-              <div style={{
-                padding: '16px',
-                borderRadius: '12px',
-                background: 'rgba(16,185,129,0.08)',
-                color: '#10b981',
-                fontWeight: 700,
-                fontSize: '0.9rem'
-              }}>
-                🎉 छान! सध्या कोणताही टॉपिक 70% पेक्षा कमी नाही. सराव सुरू ठेवा!
+          {/* 1. Core Summary KPIs */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
+            <div className="cgl-kpi-card">
+              <div className="cgl-kpi-icon" style={{ background: report.overallMastery.bg, color: report.overallMastery.color }}>
+                <FiBarChart2 size={22} />
               </div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '12px' }}>
-                {data.weakTopics.map(wt => {
-                  const color = getAccColor(wt.avgAcc);
-                  return (
-                    <div
-                      key={wt.key}
-                      style={{
-                        padding: '14px 16px',
-                        borderRadius: '14px',
-                        border: `1px solid ${color}44`,
-                        background: `${color}0d`,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '8px'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                        <span className="cgl-subject-tag">{wt.subject}</span>
-                        <span style={{ fontWeight: 800, fontSize: '0.88rem', color }}>{wt.avgAcc}%</span>
-                      </div>
-                      <div style={{ fontWeight: 700, fontSize: '0.94rem', color: 'var(--text-primary)' }}>
-                        {wt.topic}
-                      </div>
-                      <div className="cgl-muted-sm">
-                        ✗ {wt.wrong} चुकीचे • ✓ {wt.correct} बरोबर ({wt.tests} टेस्ट)
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/test-maker', { state: { defaultSubject: wt.subject } })}
-                        className="cgl-btn-chip"
-                        style={{ width: 'fit-content', marginTop: '2px' }}
-                      >
-                        <FiPlusCircle size={12} /> या विषयाची टेस्ट बनवा
-                      </button>
-                    </div>
-                  );
-                })}
+              <div>
+                <div className="cgl-kpi-label">Overall Accuracy</div>
+                <div className="cgl-kpi-value" style={{ color: report.overallMastery.color }}>{report.overallAccuracy}%</div>
+                <div className="cgl-kpi-sub">{report.overallMastery.tier} • {report.overallMastery.action}</div>
+              </div>
+            </div>
+
+            <div className="cgl-kpi-card">
+              <div className="cgl-kpi-icon" style={{ background: 'rgba(59,130,246,0.14)', color: '#3b82f6' }}>
+                <FiCheckCircle size={22} />
+              </div>
+              <div>
+                <div className="cgl-kpi-label">Attempt Rate</div>
+                <div className="cgl-kpi-value">{report.attemptRate}%</div>
+                <div className="cgl-kpi-sub">Sodle: {report.skipped} • Tukke: {report.tukkaCount}</div>
+              </div>
+            </div>
+
+            <div className="cgl-kpi-card">
+              <div className="cgl-kpi-icon" style={{ background: 'rgba(245,158,11,0.14)', color: '#f59e0b' }}>
+                <FiClock size={22} />
+              </div>
+              <div>
+                <div className="cgl-kpi-label">Avg Speed / Question</div>
+                <div className="cgl-kpi-value">{report.avgSpeedSec}s</div>
+                <div className="cgl-kpi-sub">{report.avgSpeedSec <= 36 ? 'Chhan veg (CGL ready)' : report.avgSpeedSec <= 50 ? 'Madhyam veg' : 'Vel kami kara'}</div>
+              </div>
+            </div>
+
+            <div className="cgl-kpi-card">
+              <div className="cgl-kpi-icon" style={{ background: report.trendDelta !== null && report.trendDelta < 0 ? 'rgba(239,68,68,0.14)' : 'rgba(16,185,129,0.14)', color: report.trendDelta !== null && report.trendDelta < 0 ? '#ef4444' : '#10b981' }}>
+                {report.trendDelta !== null && report.trendDelta < 0 ? <FiTrendingDown size={22} /> : <FiTrendingUp size={22} />}
+              </div>
+              <div>
+                <div className="cgl-kpi-label">Aaj vs Kal</div>
+                <div className="cgl-kpi-value" style={{ fontSize: '1.35rem', color: report.trendDelta !== null && report.trendDelta < 0 ? '#ef4444' : '#10b981' }}>
+                  {report.trendDelta === null ? 'Day 1' : (report.trendDelta >= 0 ? `+${report.trendDelta}% ↑` : `${report.trendDelta}% ↓`)}
+                </div>
+                <div className="cgl-kpi-sub">Total Qs: {report.total} (✓{report.correct} ✗{report.wrong})</div>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Rule Legend Pill Bar */}
+          <div className="cgl-card-elevated" style={{ padding: '14px 20px', display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between' }}>
+            <strong style={{ fontSize: '0.85rem' }}>📏 Niyam (Study Rule):</strong>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', fontSize: '0.8rem', fontWeight: 700 }}>
+              <span style={{ padding: '5px 12px', borderRadius: '999px', background: 'rgba(16,185,129,0.14)', color: '#10b981' }}>
+                80%+ : Strong → Fakt revision
+              </span>
+              <span style={{ padding: '5px 12px', borderRadius: '999px', background: 'rgba(245,158,11,0.14)', color: '#f59e0b' }}>
+                60%–80% : Medium → Prashna practice
+              </span>
+              <span style={{ padding: '5px 12px', borderRadius: '999px', background: 'rgba(239,68,68,0.14)', color: '#ef4444' }}>
+                &lt; 60% : Weak → Pahile concept parat shik
+              </span>
+            </div>
+          </div>
+
+          {/* 3. 3-7-21 Wrong Questions Re-Ask Queue */}
+          <div className="cgl-card-elevated" style={{ borderLeft: '4px solid #7c3aed' }}>
+            <div className="cgl-editor-header" style={{ marginBottom: '10px' }}>
+              <div>
+                <div className="cgl-section-label" style={{ marginBottom: '2px' }}>
+                  <FiRefreshCw color="#7c3aed" /> 3 • 7 • 21 Divas Wrong Question Revision
+                </div>
+                <div className="cgl-muted-sm">
+                  Aaj vicharayche (Due): <strong>{report.dueReask.length}</strong> • Pudhe yenare (Queue): <strong>{report.upcomingReask.length}</strong>
+                </div>
+              </div>
+              {report.dueReask.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleStartReaskTest(report.dueReask, '3-7-21 Due Revision')}
+                  className="cgl-btn-primary"
+                >
+                  <FiPlay size={14} /> Aajchi Revision Test ({report.dueReask.length})
+                </button>
+              )}
+              {report.dueReask.length === 0 && report.upcomingReask.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleStartReaskTest(report.upcomingReask, 'Queue Practice')}
+                  className="cgl-btn-ghost"
+                >
+                  <FiPlay size={14} /> Early Practice ({report.upcomingReask.length})
+                </button>
+              )}
+            </div>
+            {report.dueReask.length === 0 && (
+              <div className="cgl-muted-sm">
+                {report.upcomingReask.length > 0
+                  ? `Chuklele ${report.upcomingReask.length} prashna 3 / 7 / 21 divsani ithe aapoaap yetil!`
+                  : 'Chhan! Sadhya konatahi chuklela prashna pending nahi.'}
               </div>
             )}
           </div>
 
-          {/* 2. Trend & Subject Accuracy side by side */}
+          {/* 4. Subject Accuracy & Daily Graph */}
           <div className="cgl-form-grid">
             <div className="cgl-card-elevated">
-              <div className="cgl-section-label">📈 अलीकडील अचूकता ट्रेंड</div>
-              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px', height: '165px', paddingTop: '14px' }}>
-                {data.recentTrend.map((item, idx) => {
-                  const pct = Math.max(8, Math.min(100, Number(item.accuracy) || 0));
-                  const color = getAccColor(pct);
-                  return (
-                    <div
-                      key={idx}
-                      title={`${item.title}: ${item.accuracy}%`}
-                      style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: '6px' }}
-                    >
-                      <span style={{ fontSize: '0.7rem', fontWeight: 700, color }}>{Math.round(Number(item.accuracy) || 0)}%</span>
-                      <div style={{ width: '100%', maxWidth: '40px', height: `${pct}%`, background: `linear-gradient(180deg, ${color}, ${color}99)`, borderRadius: '8px 8px 4px 4px' }} />
-                      <span className="cgl-muted-sm" style={{ fontSize: '0.68rem' }}>T{idx + 1}</span>
+              <div className="cgl-section-label">📚 Subject Accuracy (Kami aadhi)</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                {report.subjectRows.map(s => (
+                  <div key={s.name}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px', gap: '8px', flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: '0.9rem' }}>{s.name}</strong>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)' }}>⏱ {s.avgSec}s/Q</span>
+                        <span style={{ padding: '2px 8px', borderRadius: '999px', fontSize: '0.7rem', fontWeight: 800, background: s.mastery.bg, color: s.mastery.color }}>
+                          {s.accuracy}% • {s.mastery.tier}
+                        </span>
+                      </div>
                     </div>
-                  );
-                })}
+                    <div className="cgl-progress-track" style={{ marginTop: 0 }}>
+                      <div className="cgl-progress-fill" style={{ width: `${s.accuracy}%`, background: s.mastery.color }} />
+                    </div>
+                    <div className="cgl-muted-sm" style={{ marginTop: '3px' }}>
+                      → {s.mastery.action} (✓{s.correct} ✗{s.wrong} ⏭{s.skipped})
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
             <div className="cgl-card-elevated">
-              <div className="cgl-section-label">📚 विषयनिहाय अचूकता (कच्चे आधी)</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                {data.subjectRows.map(sub => {
-                  const color = getAccColor(sub.avgAcc);
+              <div className="cgl-section-label">📈 Daily Graph (Aaj vs Kal)</div>
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px', height: '180px', paddingTop: '14px' }}>
+                {report.dailySeries.map(d => {
+                  const pct = Math.max(8, d.accuracy);
+                  const col = d.accuracy >= 80 ? '#10b981' : d.accuracy >= 60 ? '#f59e0b' : '#ef4444';
                   return (
-                    <div key={sub.subject}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                        <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>{sub.subject}</span>
-                        <span style={{ fontSize: '0.82rem', fontWeight: 800, color }}>
-                          {sub.avgAcc}% <span className="cgl-muted-sm" style={{ fontWeight: 500 }}>({sub.wrong} चुका)</span>
-                        </span>
-                      </div>
-                      <div className="cgl-progress-track" style={{ marginTop: 0 }}>
-                        <div className="cgl-progress-fill" style={{ width: `${sub.avgAcc}%`, background: color }} />
-                      </div>
+                    <div
+                      key={d.date}
+                      title={`${d.date}: ${d.accuracy}% (${d.correct}/${d.attempted})`}
+                      style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: '6px' }}
+                    >
+                      <span style={{ fontSize: '0.7rem', fontWeight: 800, color: col }}>{d.accuracy}%</span>
+                      <div style={{ width: '100%', maxWidth: '38px', height: `${pct}%`, background: `linear-gradient(180deg, ${col}, ${col}99)`, borderRadius: '8px 8px 4px 4px' }} />
+                      <span className="cgl-muted-sm" style={{ fontSize: '0.66rem' }}>{d.shortDate}</span>
                     </div>
                   );
                 })}
@@ -356,145 +260,120 @@ const Analytics = () => {
             </div>
           </div>
 
-          {/* 3. MAJHE KY CHUKTEY?: Recent Wrong Questions + Error Reason Chips + 1-Click Retry */}
-          {data.recentWrong.length > 0 && (
+          {/* 5. Chapter Accuracy Table (Exact Strong / Medium / Weak Rule!) */}
+          <div className="cgl-card-elevated">
+            <div className="cgl-section-label">🧩 Chapter Accuracy (Konta topic kacha ahe)</div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)', fontSize: '0.76rem', textTransform: 'uppercase' }}>
+                    <th style={{ padding: '10px 8px' }}>Subject / Chapter</th>
+                    <th style={{ padding: '10px 8px' }}>Accuracy</th>
+                    <th style={{ padding: '10px 8px' }}>Vel</th>
+                    <th style={{ padding: '10px 8px' }}>Attempt</th>
+                    <th style={{ padding: '10px 8px' }}>Status & Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.chapterRows.map(ch => (
+                    <tr key={ch.key} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                      <td style={{ padding: '12px 8px' }}>
+                        <strong>{ch.chapter}</strong>
+                        <div className="cgl-muted-sm" style={{ fontSize: '0.72rem' }}>{ch.subject}</div>
+                      </td>
+                      <td style={{ padding: '12px 8px', fontWeight: 800, color: ch.mastery.color }}>
+                        {ch.accuracy}%
+                      </td>
+                      <td style={{ padding: '12px 8px', color: 'var(--text-secondary)' }}>
+                        {ch.avgSec}s/Q
+                      </td>
+                      <td style={{ padding: '12px 8px', color: 'var(--text-secondary)' }}>
+                        ✓{ch.correct} ✗{ch.wrong} ⏭{ch.skipped}
+                      </td>
+                      <td style={{ padding: '12px 8px' }}>
+                        <span style={{ padding: '3px 9px', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800, background: ch.mastery.bg, color: ch.mastery.color }}>
+                          {ch.mastery.tier} • {ch.mastery.action}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* 6. Error Type Breakdown & Wrong Question Tagging */}
+          {report.wrongAttempts.length > 0 && (
             <div className="cgl-card-elevated">
               <div className="cgl-editor-header">
                 <div className="cgl-section-label" style={{ marginBottom: 0 }}>
-                  ❌ तुमचे चुकलेले प्रश्न ({data.recentWrong.length})
+                  <FiAlertTriangle color="#ef4444" /> Chukicha Prakar Tag Kara ({report.wrongAttempts.length})
                 </div>
-                <div className="cgl-row-gap-sm">
-                  {retryableCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleRetryWrong}
-                      className="cgl-btn-primary"
-                      style={{ padding: '7px 14px', fontSize: '0.8rem' }}
-                    >
-                      <FiPlay size={12} /> यांची टेस्ट घ्या ({retryableCount})
-                    </button>
-                  )}
-                  {data.recentWrong.length > 5 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllWrong(v => !v)}
-                      className="cgl-btn-chip"
-                    >
-                      {showAllWrong ? 'कमी दाखवा' : `सर्व (${data.recentWrong.length}) पहा`}
-                    </button>
-                  )}
-                </div>
+                {report.wrongAttempts.length > 8 && (
+                  <button type="button" onClick={() => setShowAllWrong(v => !v)} className="cgl-btn-chip">
+                    {showAllWrong ? 'Kmi dakhva' : `Sarva (${report.wrongAttempts.length}) paha`}
+                  </button>
+                )}
               </div>
 
-              {/* Quick Error Reason Summary */}
-              {(reasonCounts['संकल्पना चूक'] > 0 || reasonCounts['घाई झाली'] > 0 || reasonCounts['वाचायला चूक'] > 0) && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px', fontSize: '0.78rem' }}>
-                  {ERROR_REASON_OPTIONS.map(r => (
-                    <span key={r} className="cgl-subject-tag" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)' }}>
-                      {r}: {reasonCounts[r]}
-                    </span>
-                  ))}
-                </div>
-              )}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
+                {ERROR_TYPES.map(et => (
+                  <span key={et} className="cgl-subject-tag" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)' }}>
+                    {et}: {report.errorCounts[et]}
+                  </span>
+                ))}
+              </div>
 
               <div className="cgl-preview-list" style={{ marginTop: 0 }}>
-                {visibleWrong.map((wq, idx) => {
-                  const normKey = (wq.question || '').trim().toLowerCase().replace(/\s+/g, ' ');
-                  const activeReason = reasonMap[normKey];
-                  return (
-                    <div key={idx} className="cgl-preview-item">
-                      <div className="cgl-preview-q">
-                        <span className="cgl-q-num">Q{idx + 1}.</span> {wq.question}
+                {visibleWrong.map((w) => (
+                  <div key={w.id} className="cgl-preview-item">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px', alignItems: 'center' }}>
+                      <span className="cgl-subject-tag">{w.subject} • {w.chapter}</span>
+                      {w.topic && w.topic !== w.chapter && <span className="cgl-muted-sm">{w.topic}</span>}
+                      <span className="cgl-muted-sm" style={{ marginLeft: 'auto', fontWeight: 700 }}>
+                        {w.difficulty} • ⏱ {w.timeSeconds}s
+                      </span>
+                    </div>
+
+                    <div className="cgl-preview-q">{w.question}</div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
+                      <div style={{ padding: '8px 11px', borderRadius: '9px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', fontSize: '0.82rem', color: '#ef4444' }}>
+                        <strong>Tuza answer:</strong> {w.yourAnswer}
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
-                        <div style={{ padding: '8px 11px', borderRadius: '9px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', fontSize: '0.82rem', color: '#ef4444' }}>
-                          <strong>तुमचं उत्तर:</strong> {wq.yourAnswer || '—'}
-                        </div>
-                        <div style={{ padding: '8px 11px', borderRadius: '9px', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)', fontSize: '0.82rem', color: '#10b981' }}>
-                          <strong>बरोबर उत्तर:</strong> {wq.correctAnswer || '—'}
-                        </div>
-                      </div>
-                      {wq.explanation && (
-                        <div className="cgl-muted-sm" style={{ marginTop: '8px', lineHeight: 1.45 }}>
-                          💡 {wq.explanation}
-                        </div>
-                      )}
-                      {/* 3 tiny Error Reason chips */}
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px', alignItems: 'center' }}>
-                        <span className="cgl-muted-sm" style={{ fontSize: '0.72rem' }}>चूक का झाली?</span>
-                        {ERROR_REASON_OPTIONS.map(r => {
-                          const selected = activeReason === r;
-                          return (
-                            <button
-                              key={r}
-                              type="button"
-                              onClick={() => handleSetReason(wq.question, r)}
-                              className="cgl-btn-chip"
-                              style={selected ? { background: 'var(--danger)', color: '#fff', borderColor: 'var(--danger)' } : { fontSize: '0.72rem', padding: '4px 9px' }}
-                            >
-                              {r}
-                            </button>
-                          );
-                        })}
+                      <div style={{ padding: '8px 11px', borderRadius: '9px', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)', fontSize: '0.82rem', color: '#10b981' }}>
+                        <strong>Barobar:</strong> {w.correctAnswer}
                       </div>
                     </div>
-                  );
-                })}
+
+                    {w.explanation && (
+                      <div className="cgl-muted-sm" style={{ marginTop: '8px', lineHeight: 1.45 }}>
+                        💡 {w.explanation}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px', alignItems: 'center' }}>
+                      <span className="cgl-muted-sm" style={{ fontSize: '0.72rem' }}>Chukicha prakar:</span>
+                      {ERROR_TYPES.map(et => {
+                        const active = w.errorType === et;
+                        return (
+                          <button
+                            key={et}
+                            type="button"
+                            onClick={() => handleTagError(w.id, et)}
+                            className="cgl-btn-chip"
+                            style={active ? { background: 'var(--danger)', color: '#fff', borderColor: 'var(--danger)' } : { fontSize: '0.72rem', padding: '4px 9px' }}
+                          >
+                            {et}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
-
-          {/* 4. Recent Test History with Speed Tag (s/Q) */}
-          <div className="cgl-card-elevated">
-            <div className="cgl-section-label">🕒 अलीकडील टेस्ट इतिहास ({data.history.length})</div>
-            <div className="cgl-target-list">
-              {data.history.slice(0, 10).map((item, idx) => {
-                const color = getAccColor(Number(item.accuracy) || 0);
-                const speed = getSpeedMeta(Number(item.avgSecondsPerQ) || 0);
-                return (
-                  <div
-                    key={idx}
-                    style={{
-                      padding: '13px 16px',
-                      borderRadius: '12px',
-                      border: '1px solid var(--border-color)',
-                      background: 'var(--glass-bg)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '10px'
-                    }}
-                  >
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{item.title || 'SSC CGL Test'}</div>
-                      <div className="cgl-target-meta">
-                        <span className="cgl-subject-tag">{item.subject || 'SSC CGL'}</span>
-                        {speed && (
-                          <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: `${speed.color}18`, color: speed.color }}>
-                            ⚡ {speed.label}
-                          </span>
-                        )}
-                        <span>{item.date || ''}</span>
-                        <span>•</span>
-                        <span>✓ {item.correctCount || 0}  ✗ {item.wrongCount || 0}</span>
-                      </div>
-                    </div>
-                    <div className="cgl-row-gap-sm">
-                      <span style={{ padding: '5px 11px', borderRadius: '999px', background: `${color}1a`, color, fontWeight: 800, fontSize: '0.8rem' }}>
-                        {item.score}/{item.maxScore} ({Math.round(Number(item.accuracy) || 0)}%)
-                      </span>
-                      {item.testId && (
-                        <button type="button" onClick={() => navigate(`/test/${item.testId}`)} className="cgl-btn-chip">
-                          <FiPlay size={12} /> उघडा
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
         </>
       )}
     </div>
