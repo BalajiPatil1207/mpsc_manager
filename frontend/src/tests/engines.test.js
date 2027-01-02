@@ -37,6 +37,7 @@ import {
 import {
   getWeeklyErrorPool,
   getWeeklyErrorCycle,
+  getWeeklyErrorTests,
   recordTestIntoWeeklyErrorPool,
   generateWeeklyErrorTest,
   maybeAutoCreateWeeklyErrorTest,
@@ -329,6 +330,11 @@ test('weeklyErrorPool removes correct answers after weekly test & carries over w
     now: week1Start + 7 * 86400_000 + 5000
   });
   markWeeklyErrorTestSolved(week1Test.id, submitRes, week1Start + 7 * 86400_000 + 5000);
+
+  // Solved weekly error test MUST be completely removed from active list & mock cache
+  assert.equal(getWeeklyErrorTests().length, 0, 'Solved mistake/weekly error test must be removed from screen');
+  const cachedMocksAfter = JSON.parse(localStorage.getItem('mpsc_cached_mocks') || '[]');
+  assert.ok(!cachedMocksAfter.some(m => m.id === week1Test.id), 'Solved weekly error test must be removed from cached mocks');
 
   assert.equal(submitRes.removedCount, 1);
   assert.equal(submitRes.carriedOverCount, 2);

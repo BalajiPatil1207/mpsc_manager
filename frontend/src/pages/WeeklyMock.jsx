@@ -441,44 +441,6 @@ const WeeklyMock = () => {
           </div>
         )}
 
-        {/* Past Weekly Error Tests */}
-        {errorSummary.tests.length > 0 && (
-          <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid var(--border-color)' }}>
-            <div className="cgl-section-label" style={{ marginBottom: '8px' }}>
-              मागील Wrong & Unsolved टेस्ट ({errorSummary.tests.length})
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {errorSummary.tests.slice(0, 5).map(t => (
-                <div
-                  key={t.id}
-                  style={{
-                    padding: '10px 12px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--border-color)',
-                    background: 'var(--glass-bg)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '10px',
-                    flexWrap: 'wrap'
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{t.title}</div>
-                    <div className="cgl-muted-sm">
-                      {t.isSolved && t.lastStats
-                        ? `✓ बरोबर: ${t.lastStats.correctCount} (काढले) • 🔁 पुढच्या आठवड्यासाठी कॅरी-ओव्हर: ${t.lastStats.carriedOverCount ?? (t.lastStats.wrongCount + t.lastStats.unattemptedCount)}`
-                        : 'सोडवायची बाकी'}
-                    </div>
-                  </div>
-                  <button type="button" onClick={() => navigate(`/test/${t.id}`)} className="cgl-btn-ghost">
-                    <FiPlay size={12} /> {t.isSolved ? 'पहा' : 'सोडवा'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Solved Tests Sources */}

@@ -1015,12 +1015,12 @@ const TakeTest = () => {
 
         if (poolResult.carriedOverCount === 0) {
           toast.success(
-            `🎉 उत्कृष्ट! सर्व Wrong & Unsolved प्रश्न बरोबर आले व Pool मधून काढले!`,
+            `🎉 उत्कृष्ट! सर्व प्रश्न बरोबर आले. ही टेस्ट स्क्रीनवरून व Pool मधून काढली गेली!`,
             { icon: '✨', duration: 5000 }
           );
         } else {
           toast.success(
-            `📦 ${poolResult.removedCount} बरोबर आले (काढले)! ${poolResult.carriedOverCount} Wrong/Unsolved प्रश्न पुढच्या आठवड्याच्या टेस्टमध्ये जोडले जातील.`,
+            `✅ ही टेस्ट स्क्रीनवरून काढली गेली! ${poolResult.removedCount} बरोबर (काढले) • ${poolResult.carriedOverCount} Wrong/Unsolved पुढच्या आठवड्यासाठी सेव्ह.`,
             { icon: '🔁', duration: 5500 }
           );
         }
@@ -1059,90 +1059,70 @@ const TakeTest = () => {
       }
     } else if (isLegacyMistake) {
       try {
+        // 1. Move any wrong & unsolved questions into the single weekly pool for next week (correct ones removed)
+        const poolResult = recordTestIntoWeeklyErrorPool({
+          testId,
+          testTitle: test.title || 'Mistake Book Test',
+          testSubject: test.subject || 'SSC CGL',
+          testTopic: test.topic || '',
+          questions: test.questions || [],
+          answers,
+          isWeeklyErrorTest: true
+        });
+
+        // 2. ALWAYS remove this solved mistake test completely so screen doesn't fill up with old mistake tests
+        const matchesThisTest = (m) =>
+          (m._id || m.id) === testId ||
+          m.parentTestId === testId ||
+          (test?._id && (m.id === test._id || m._id === test._id)) ||
+          (test?.id && (m.id === test.id || m._id === test.id));
+
         const cachedMistakes = JSON.parse(localStorage.getItem('mpsc_cached_mistakes') || '[]');
-        if (wrongQuestionsList.length === 0) {
-          // 1. Remove solved mistake test from local mistake cache
-          const filtered = cachedMistakes.filter(m => 
-            (m._id || m.id) !== testId && 
-            m.parentTestId !== testId &&
-            m.id !== test?._id &&
-            m._id !== test?.id
-          );
-          localStorage.setItem('mpsc_cached_mistakes', JSON.stringify(filtered));
+        localStorage.setItem('mpsc_cached_mistakes', JSON.stringify(cachedMistakes.filter(m => !matchesThisTest(m))));
 
-          // 2. Remove from local mock cache
+        ['mpsc_cached_mocks', 'mpsc_cached_practice'].forEach(cacheKey => {
           try {
-            const cachedMocks = JSON.parse(localStorage.getItem('mpsc_cached_mocks') || '[]');
-            const filteredMocks = cachedMocks.filter(m => 
-              (m._id || m.id) !== testId && 
-              m.parentTestId !== testId &&
-              m.id !== test?._id &&
-              m._id !== test?.id
-            );
-            localStorage.setItem('mpsc_cached_mocks', JSON.stringify(filteredMocks));
-          } catch(e) {}
-
-          // 3. Blacklist in mpsc_deleted_mistakes so remote fetch never resurrects it
-          try {
-            const deletedMistakes = JSON.parse(localStorage.getItem('mpsc_deleted_mistakes') || '[]');
-            [testId, test?._id, test?.id, test?.parentTestId].filter(Boolean).forEach(id => {
-              if (!deletedMistakes.includes(id)) deletedMistakes.push(id);
-            });
-            localStorage.setItem('mpsc_deleted_mistakes', JSON.stringify(deletedMistakes));
-          } catch(e) {}
-
-          // 4. Delete on backend server
-          try {
-            const deleteTargetId = test?._id || testId;
-            axios.delete(`https://mpsc-manager.onrender.com/api/custom-tests/${deleteTargetId}`).catch(err => {
-              console.warn("Backend delete mistake notice:", err?.message);
-            });
-          } catch(e) {}
-
-          // 5. Notify all listeners
-          try {
-            window.dispatchEvent(new Event('mpsc_mistakes_updated'));
-            window.dispatchEvent(new Event('storage'));
-          } catch(e) {}
-
-          toast.success("🎉 उत्कृष्ट! सर्व चुका दुरुस्त झाल्या. Mistake Book मधून टेस्ट क्लिअर झाली!", { icon: '✨', duration: 5000 });
-        } else {
-          // Mistakes remaining: update with only the remaining wrong questions
-          const updated = cachedMistakes.map(m => {
-            if ((m._id || m.id) === testId || m.parentTestId === testId) {
-              return {
-                ...m,
-                questions: wrongQuestionsList,
-                timeLimit: Math.max(wrongQuestionsList.length, 5),
-                updatedAt: new Date().toISOString()
-              };
+            const list = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+            if (Array.isArray(list)) {
+              localStorage.setItem(cacheKey, JSON.stringify(list.filter(m => !matchesThisTest(m))));
             }
-            return m;
+          } catch (e) {}
+        });
+
+        // 3. Blacklist in mpsc_deleted_mistakes so remote fetch never resurrects it
+        try {
+          const deletedMistakes = JSON.parse(localStorage.getItem('mpsc_deleted_mistakes') || '[]');
+          [testId, test?._id, test?.id, test?.parentTestId].filter(Boolean).forEach(id => {
+            if (!deletedMistakes.includes(id)) deletedMistakes.push(id);
           });
-          localStorage.setItem('mpsc_cached_mistakes', JSON.stringify(updated));
+          localStorage.setItem('mpsc_deleted_mistakes', JSON.stringify(deletedMistakes));
+        } catch (e) {}
 
-          try {
-            const cachedMocks = JSON.parse(localStorage.getItem('mpsc_cached_mocks') || '[]');
-            const updatedMocks = cachedMocks.map(m => {
-              if ((m._id || m.id) === testId || m.parentTestId === testId) {
-                return {
-                  ...m,
-                  questions: wrongQuestionsList,
-                  timeLimit: Math.max(wrongQuestionsList.length, 5),
-                  updatedAt: new Date().toISOString()
-                };
-              }
-              return m;
-            });
-            localStorage.setItem('mpsc_cached_mocks', JSON.stringify(updatedMocks));
-          } catch(e) {}
+        // 4. Delete on backend server
+        try {
+          const deleteTargetId = test?._id || testId;
+          axios.delete(`https://mpsc-manager.onrender.com/api/custom-tests/${deleteTargetId}`).catch(err => {
+            console.warn("Backend delete mistake notice:", err?.message);
+          });
+        } catch (e) {}
 
-          try {
-            window.dispatchEvent(new Event('mpsc_mistakes_updated'));
-            window.dispatchEvent(new Event('storage'));
-          } catch(e) {}
+        // 5. Notify all listeners
+        try {
+          window.dispatchEvent(new Event('mpsc_mistakes_updated'));
+          window.dispatchEvent(new Event('cgl_weekly_error_updated'));
+          window.dispatchEvent(new Event('storage'));
+        } catch (e) {}
 
-          toast.success(`प्रगती! आता फक्त ${wrongQuestionsList.length} चुका रिव्हिजनसाठी बाकी आहेत.`, { icon: '🎯', duration: 4000 });
+        if (poolResult.carriedOverCount === 0) {
+          toast.success(
+            "🎉 उत्कृष्ट! सर्व चुका दुरुस्त झाल्या व ही Mistake टेस्ट स्क्रीनवरून काढली गेली!",
+            { icon: '✨', duration: 5000 }
+          );
+        } else {
+          toast.success(
+            `✅ ही Mistake टेस्ट स्क्रीनवरून काढली गेली! ${poolResult.carriedOverCount} Wrong/Unsolved प्रश्न पुढच्या आठवड्यासाठी सेव्ह केले.`,
+            { icon: '🔁', duration: 5500 }
+          );
         }
       } catch (err) {}
     }

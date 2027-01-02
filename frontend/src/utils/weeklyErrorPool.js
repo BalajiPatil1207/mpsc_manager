@@ -51,7 +51,13 @@ export const getWeeklyErrorPool = () => {
 
 export const getWeeklyErrorTests = () => {
   const raw = readJson(WEEKLY_ERROR_TESTS_KEY, []);
-  return Array.isArray(raw) ? raw : [];
+  if (!Array.isArray(raw)) return [];
+  // Keep only active/unsolved tests so solved mistake tests never pile up on screen
+  const activeOnly = raw.filter(t => t && !t.isSolved);
+  if (activeOnly.length !== raw.length) {
+    writeJson(WEEKLY_ERROR_TESTS_KEY, activeOnly);
+  }
+  return activeOnly;
 };
 
 export const getPendingWeeklyErrorTest = () => {
@@ -259,23 +265,34 @@ export const recordTestIntoWeeklyErrorPool = ({
   };
 };
 
-// Marks a generated Weekly Error Test as solved with summary stats
-export const markWeeklyErrorTestSolved = (testId, stats = {}, now = Date.now()) => {
-  const tests = getWeeklyErrorTests();
-  const updated = tests.map(t => {
-    if (String(t.id) === String(testId) || String(t._id) === String(testId)) {
-      return {
-        ...t,
-        isSolved: true,
-        solvedAt: now,
-        lastStats: stats
-      };
-    }
-    return t;
+// Removes a solved Weekly Error / Mistake test completely from storage so the screen stays clean
+export const removeWeeklyErrorTest = (testId) => {
+  const target = String(testId || '');
+  if (!target) return [];
+
+  const raw = readJson(WEEKLY_ERROR_TESTS_KEY, []);
+  const remaining = Array.isArray(raw)
+    ? raw.filter(t => String(t?.id || '') !== target && String(t?._id || '') !== target)
+    : [];
+  writeJson(WEEKLY_ERROR_TESTS_KEY, remaining);
+
+  ['mpsc_cached_mocks', 'mpsc_cached_practice'].forEach(cacheKey => {
+    try {
+      const list = readJson(cacheKey, []);
+      if (Array.isArray(list)) {
+        const filtered = list.filter(t => String(t?._id || t?.id || '') !== target);
+        writeJson(cacheKey, filtered);
+      }
+    } catch {}
   });
-  writeJson(WEEKLY_ERROR_TESTS_KEY, updated);
+
   notifyPoolUpdated();
-  return updated;
+  return remaining;
+};
+
+// When a Weekly Error Test is solved, remove it immediately so screen doesn't fill up with old mistake tests
+export const markWeeklyErrorTestSolved = (testId) => {
+  return removeWeeklyErrorTest(testId);
 };
 
 // Generates ONE deduplicated Weekly Wrong & Unsolved Test from the pool.
