@@ -42,6 +42,7 @@ import {
   mark1721RevisionDone,
   recordStudyActivityToday
 } from '../utils/dailyTargets';
+import { getWeeklyErrorSummary, maybeAutoCreateWeeklyErrorTest } from '../utils/weeklyErrorPool';
 import {
   getMicroSyllabusData,
   getMicroSyllabusProgress,
@@ -65,6 +66,10 @@ const Dashboard = () => {
   const [routineDone, setRoutineDone] = useState(() => getRoutineDoneMap());
   const [activeSlotId, setActiveSlotId] = useState(() => getActiveRoutineSlotId());
   const [alarmOn, setAlarmOn] = useState(() => isRoutineAlarmEnabled());
+  const [weeklyErrorSummary, setWeeklyErrorSummary] = useState(() => {
+    maybeAutoCreateWeeklyErrorTest();
+    return getWeeklyErrorSummary();
+  });
 
   useEffect(() => {
     const sync = () => {
@@ -72,17 +77,20 @@ const Dashboard = () => {
       setWeakSummary(getWeakTopicsSummary());
       setStreak(getStudyStreak());
       setDueRevisions(getDue1721Revisions());
+      setWeeklyErrorSummary(getWeeklyErrorSummary());
     };
     const slotTimer = setInterval(() => {
       setActiveSlotId(getActiveRoutineSlotId());
     }, 30000);
     window.addEventListener('storage', sync);
     window.addEventListener('mpsc_test_submitted', sync);
+    window.addEventListener('cgl_weekly_error_updated', sync);
     window.addEventListener('focus', sync);
     return () => {
       clearInterval(slotTimer);
       window.removeEventListener('storage', sync);
       window.removeEventListener('mpsc_test_submitted', sync);
+      window.removeEventListener('cgl_weekly_error_updated', sync);
       window.removeEventListener('focus', sync);
     };
   }, []);
@@ -311,6 +319,35 @@ const Dashboard = () => {
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Tiny Smart Alert when 1-Week Wrong & Unsolved Test is ready */}
+      {weeklyErrorSummary.pendingTest && (
+        <div
+          onClick={() => navigate(`/test/${weeklyErrorSummary.pendingTest.id}`)}
+          style={{
+            padding: '13px 18px',
+            borderRadius: '14px',
+            background: 'rgba(245, 158, 11, 0.12)',
+            border: '1px solid rgba(245, 158, 11, 0.42)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '12px',
+            cursor: 'pointer',
+            flexWrap: 'wrap'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <FiTarget color="#d97706" size={18} />
+            <span style={{ fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+              <strong>१ आठवडा पूर्ण!</strong> {weeklyErrorSummary.pendingTest.questions?.length || 0} युनिक Wrong & Unsolved प्रश्नांची साप्ताहिक टेस्ट तयार आहे.
+            </span>
+          </div>
+          <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#d97706' }}>
+            आत्ता सोडवा →
+          </span>
         </div>
       )}
 

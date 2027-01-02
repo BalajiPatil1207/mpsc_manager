@@ -18,13 +18,24 @@ import EditQuestionModal from '../components/EditQuestionModal';
 import ConfirmModal from '../components/ConfirmModal';
 import { saveTestOverride, updateTestInAllCaches } from './TakeTest';
 import { isCglFreshTest, performFreshCglReset } from '../utils/dailyTargets';
+import { syncQuestionEditInWeeklyPool } from '../utils/weeklyErrorPool';
 
 const loadLocalCglTests = () => {
   const map = new Map();
   const add = (t) => {
     if (!t) return;
     const id = String(t._id || t.id || '');
-    if (!id || t.isWeeklyMock || id.startsWith('weekly_mock_') || t.isMistakeMock) return;
+    if (
+      !id ||
+      t.isWeeklyMock ||
+      t.isWeeklyErrorTest ||
+      t.isRetryTest ||
+      t.isMistakeMock ||
+      id.startsWith('weekly_mock_') ||
+      id.startsWith('weekly_err_') ||
+      id.startsWith('reask_3721_') ||
+      id.startsWith('retry_wrong_')
+    ) return;
     if (!isCglFreshTest(t)) return;
     if (!map.has(id) || ((t.questions?.length || 0) > (map.get(id).questions?.length || 0))) {
       map.set(id, t);
@@ -77,7 +88,19 @@ const Practice = () => {
     try {
       const res = await axios.get('https://mpsc-manager.onrender.com/api/custom-tests/all', { timeout: 6000 });
       if (res.data?.success && Array.isArray(res.data.data)) {
-        const freshRemote = res.data.data.filter(t => isCglFreshTest(t) && !t.isMistakeMock && !t.isWeeklyMock);
+        const freshRemote = res.data.data.filter(t => {
+          const id = String(t?._id || t?.id || '');
+          return (
+            isCglFreshTest(t) &&
+            !t.isMistakeMock &&
+            !t.isWeeklyMock &&
+            !t.isWeeklyErrorTest &&
+            !t.isRetryTest &&
+            !id.startsWith('weekly_err_') &&
+            !id.startsWith('reask_3721_') &&
+            !id.startsWith('retry_wrong_')
+          );
+        });
         const map = new Map();
         loadLocalCglTests().forEach(t => map.set(String(t._id || t.id), t));
         freshRemote.forEach(t => {
@@ -175,6 +198,7 @@ const Practice = () => {
     };
     saveTestOverride(targetId, origIdx, qText, payload);
     updateTestInAllCaches(targetId, origIdx, qText, payload);
+    syncQuestionEditInWeeklyPool(qText, payload);
     toast.success(`Q${qIdx + 1}: पर्याय (${String.fromCharCode(65 + optIdx)}) बरोबर सेट केले!`);
 
     try {
@@ -206,6 +230,7 @@ const Practice = () => {
     const payload = { question, options, correctOption, explanation };
     saveTestOverride(targetId, origIdx, qText, payload);
     updateTestInAllCaches(targetId, origIdx, qText, payload);
+    syncQuestionEditInWeeklyPool(qText, payload);
     toast.success(`प्रश्न #${qIndex + 1} अपडेट झाला!`);
 
     try {

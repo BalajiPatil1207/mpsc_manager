@@ -11,7 +11,11 @@ import {
   FiRefreshCw,
   FiCalendar,
   FiLayers,
-  FiBarChart2
+  FiBarChart2,
+  FiAlertTriangle,
+  FiClock,
+  FiChevronDown,
+  FiChevronUp
 } from 'react-icons/fi';
 import {
   collectSolvedTestQuestions,
@@ -21,6 +25,11 @@ import {
   getThisWeekMock,
   createWeeklyMockFromSolved
 } from '../utils/dailyTargets';
+import {
+  getWeeklyErrorSummary,
+  generateWeeklyErrorTest,
+  maybeAutoCreateWeeklyErrorTest
+} from '../utils/weeklyErrorPool';
 
 const WeeklyMock = () => {
   const navigate = useNavigate();
@@ -30,9 +39,22 @@ const WeeklyMock = () => {
   const [thisWeekMock, setThisWeekMock] = useState(() => getThisWeekMock());
   const [weeklyHistory, setWeeklyHistory] = useState(() => getWeeklyMocksList());
   const [poolInfo, setPoolInfo] = useState(() => collectSolvedTestQuestions([]));
+  const [errorSummary, setErrorSummary] = useState(() => {
+    maybeAutoCreateWeeklyErrorTest();
+    return getWeeklyErrorSummary();
+  });
+  const [showErrorPoolList, setShowErrorPoolList] = useState(false);
 
   const weekKey = getCurrentWeekKey();
   const weekRange = getCurrentWeekRangeLabel();
+
+  const refreshErrorSummary = () => {
+    const autoCreated = maybeAutoCreateWeeklyErrorTest();
+    if (autoCreated) {
+      toast.success(`📅 १ आठवडा पूर्ण! ${autoCreated.questions.length} युनिक Wrong & Unsolved प्रश्नांची टेस्ट तयार झाली!`);
+    }
+    setErrorSummary(getWeeklyErrorSummary());
+  };
 
   const refreshAll = async (manual = false) => {
     setLoadingRemote(true);
@@ -50,12 +72,39 @@ const WeeklyMock = () => {
       setLoadingRemote(false);
       setThisWeekMock(getThisWeekMock());
       setWeeklyHistory(getWeeklyMocksList());
+      refreshErrorSummary();
     }
   };
 
   useEffect(() => {
     refreshAll(false);
+    const onPoolSync = () => setErrorSummary(getWeeklyErrorSummary());
+    window.addEventListener('cgl_weekly_error_updated', onPoolSync);
+    window.addEventListener('storage', onPoolSync);
+    return () => {
+      window.removeEventListener('cgl_weekly_error_updated', onPoolSync);
+      window.removeEventListener('storage', onPoolSync);
+    };
   }, []);
+
+  const handleCreateWeeklyErrorNow = (force = false) => {
+    const result = generateWeeklyErrorTest({ force });
+    if (result.error === 'POOL_EMPTY') {
+      toast.error('अजून कोणतेही Wrong किंवा Unsolved प्रश्न साठलेले नाहीत!');
+      return;
+    }
+    if (result.error === 'WEEK_NOT_COMPLETE') {
+      toast(`⏳ अजून ${result.daysRemaining} दिवस बाकी आहेत!`);
+      return;
+    }
+    setErrorSummary(getWeeklyErrorSummary());
+    toast.success(
+      result.alreadyExists
+        ? 'साप्ताहिक Wrong & Unsolved टेस्ट सुरू करत आहे!'
+        : `✅ ${result.test.questions.length} युनिक Wrong & Unsolved प्रश्नांची टेस्ट तयार!`
+    );
+    navigate(`/test/${result.test.id}`);
+  };
 
   const handleGenerateAndStart = () => {
     const result = createWeeklyMockFromSolved(questionCount, remoteTests);
@@ -240,6 +289,193 @@ const WeeklyMock = () => {
               >
                 <FiTarget size={17} /> या आठवड्याची मॉक टेस्ट तयार करा व सोडवा
               </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Weekly Wrong & Unsolved Pool (Single 1-Week Carry-Over Bank, Deduplicated) */}
+      <div className="cgl-card-elevated" style={{ borderLeft: '4px solid #f59e0b' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
+          <div>
+            <div className="cgl-section-label" style={{ marginBottom: '4px' }}>
+              <FiAlertTriangle color="#f59e0b" /> साप्ताहिक Wrong & Unsolved बँक (1-Week Test)
+            </div>
+            <p className="cgl-muted-sm" style={{ margin: 0, lineHeight: 1.5 }}>
+              प्रत्येक टेस्टमधील चुकलेले व न सोडवलेले प्रश्न लगेच टेस्ट न बनता येथे <strong>१दाच (युनिक)</strong> सेव्ह होतात.
+              १ आठवडा पूर्ण झाल्यावर त्यांची टेस्ट आपोआप बनते. या टेस्टमध्येही चुकलेले/सोडलेले प्रश्न पुढच्या आठवड्यासोबत जोडले जातात!
+            </p>
+          </div>
+          <span className="cgl-subject-tag" style={{ background: 'rgba(245,158,11,0.14)', color: '#d97706', fontWeight: 800 }}>
+            <FiClock size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+            {errorSummary.pendingTest
+              ? 'टेस्ट तयार!'
+              : errorSummary.poolCount === 0
+                ? 'बँक रिकामी'
+                : errorSummary.cycle.isWeekComplete
+                  ? '7 दिवस पूर्ण!'
+                  : `${errorSummary.cycle.daysElapsed} / 7 दिवस`}
+          </span>
+        </div>
+
+        {/* Pool Stats */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
+          <span className="cgl-subject-tag">एकूण युनिक: <strong>{errorSummary.poolCount}</strong></span>
+          <span className="cgl-subject-tag" style={{ background: 'rgba(239,68,68,0.12)', color: '#dc2626' }}>
+            Wrong: <strong>{errorSummary.wrongOnlyCount}</strong>
+          </span>
+          <span className="cgl-subject-tag" style={{ background: 'rgba(100,116,139,0.14)', color: 'var(--text-secondary)' }}>
+            Unsolved: <strong>{errorSummary.unsolvedOnlyCount}</strong>
+          </span>
+          {errorSummary.carriedOverCount > 0 && (
+            <span className="cgl-subject-tag" style={{ background: 'rgba(139,92,246,0.14)', color: '#7c3aed' }}>
+              🔁 कॅरी-ओव्हर: <strong>{errorSummary.carriedOverCount}</strong>
+            </span>
+          )}
+          {errorSummary.repeatedCount > 0 && (
+            <span className="cgl-subject-tag" style={{ background: 'rgba(245,158,11,0.14)', color: '#d97706' }}>
+              रिपीट काढले: <strong>{errorSummary.repeatedCount}</strong> (१दाच येतील)
+            </span>
+          )}
+        </div>
+
+        {/* 7-Day Progress Bar */}
+        {errorSummary.poolCount > 0 && !errorSummary.pendingTest && (
+          <div style={{ marginBottom: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '5px', color: 'var(--text-secondary)' }}>
+              <span>साप्ताहिक चक्र प्रगती</span>
+              <strong>
+                {errorSummary.cycle.isWeekComplete
+                  ? '१ आठवडा पूर्ण — टेस्ट बनवायला तयार!'
+                  : `आणखी ${errorSummary.cycle.daysRemaining} दिवस बाकी`}
+              </strong>
+            </div>
+            <div className="cgl-progress-track" style={{ marginTop: 0 }}>
+              <div
+                className="cgl-progress-fill"
+                style={{
+                  width: `${errorSummary.cycle.progressPct}%`,
+                  background: errorSummary.cycle.isWeekComplete ? '#10b981' : '#f59e0b'
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Action Buttons */}
+        <div className="cgl-row-gap-sm" style={{ flexWrap: 'wrap' }}>
+          {errorSummary.pendingTest ? (
+            <button
+              type="button"
+              onClick={() => navigate(`/test/${errorSummary.pendingTest.id}`)}
+              className="cgl-btn-primary lg"
+            >
+              <FiPlay size={16} />
+              साप्ताहिक Wrong & Unsolved टेस्ट सोडवा ({errorSummary.pendingTest.questions?.length || 0} Qs)
+            </button>
+          ) : errorSummary.poolCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => handleCreateWeeklyErrorNow(true)}
+              className={errorSummary.cycle.isWeekComplete ? 'cgl-btn-primary lg' : 'cgl-btn-ghost'}
+            >
+              <FiPlay size={15} />
+              {errorSummary.cycle.isWeekComplete
+                ? `आठवड्याची टेस्ट तयार करा (${errorSummary.poolCount} युनिक Qs)`
+                : `आत्ताच टेस्ट बनवा (${errorSummary.poolCount} युनिक Qs)`}
+            </button>
+          ) : (
+            <div className="cgl-muted-sm">
+              छान! सध्या कोणताही Wrong किंवा Unsolved प्रश्न प्रलंबित नाही.
+            </div>
+          )}
+
+          {errorSummary.poolCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowErrorPoolList(v => !v)}
+              className="cgl-btn-ghost"
+            >
+              {showErrorPoolList ? <FiChevronUp size={15} /> : <FiChevronDown size={15} />}
+              {showErrorPoolList ? 'यादी लपवा' : `साठवलेले प्रश्न पहा (${errorSummary.poolCount})`}
+            </button>
+          )}
+        </div>
+
+        {/* Deduplicated Pool Preview */}
+        {showErrorPoolList && errorSummary.pool.length > 0 && (
+          <div className="cgl-preview-list" style={{ marginTop: '14px', maxHeight: '320px', overflowY: 'auto' }}>
+            {errorSummary.pool.map((item, idx) => (
+              <div key={item.qKey || idx} className="cgl-preview-item" style={{ padding: '12px 14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span className="cgl-q-num">#{idx + 1}</span>
+                    <span className="cgl-subject-tag">{item.subject}</span>
+                    <span
+                      className="cgl-subject-tag"
+                      style={
+                        item.lastStatus === 'unsolved'
+                          ? { background: 'rgba(100,116,139,0.14)', color: 'var(--text-secondary)' }
+                          : { background: 'rgba(239,68,68,0.12)', color: '#dc2626' }
+                      }
+                    >
+                      {item.lastStatus === 'unsolved' ? 'Unsolved' : 'Wrong'}
+                    </span>
+                    {item.carriedOver && (
+                      <span className="cgl-subject-tag" style={{ background: 'rgba(139,92,246,0.14)', color: '#7c3aed' }}>
+                        🔁 Carry-Over
+                      </span>
+                    )}
+                  </div>
+                  {(item.missCount || 1) > 1 && (
+                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#d97706' }}>
+                      {item.missCount}x चुकले/सोडले → टेस्टमध्ये फक्त 1x
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  {item.question}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Past Weekly Error Tests */}
+        {errorSummary.tests.length > 0 && (
+          <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid var(--border-color)' }}>
+            <div className="cgl-section-label" style={{ marginBottom: '8px' }}>
+              मागील Wrong & Unsolved टेस्ट ({errorSummary.tests.length})
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {errorSummary.tests.slice(0, 5).map(t => (
+                <div
+                  key={t.id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--glass-bg)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px',
+                    flexWrap: 'wrap'
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{t.title}</div>
+                    <div className="cgl-muted-sm">
+                      {t.isSolved && t.lastStats
+                        ? `✓ बरोबर: ${t.lastStats.correctCount} (काढले) • 🔁 पुढच्या आठवड्यासाठी कॅरी-ओव्हर: ${t.lastStats.carriedOverCount ?? (t.lastStats.wrongCount + t.lastStats.unattemptedCount)}`
+                        : 'सोडवायची बाकी'}
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => navigate(`/test/${t.id}`)} className="cgl-btn-ghost">
+                    <FiPlay size={12} /> {t.isSolved ? 'पहा' : 'सोडवा'}
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
         )}

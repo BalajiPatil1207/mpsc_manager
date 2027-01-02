@@ -25,6 +25,9 @@ export const performFreshCglReset = () => {
     'mpsc_srs_deck',
     'mpsc_global_question_overrides',
     'cgl_weekly_mocks',
+    'cgl_weekly_error_pool',
+    'cgl_weekly_error_cycle',
+    'cgl_weekly_error_tests',
     'tests_taken',
     'practice_accuracy',
     'weekly_completed',
@@ -517,7 +520,7 @@ export const getTestCounts = () => {
   const add = (t) => {
     if (!t) return;
     const id = String(t._id || t.id || '');
-    if (!id || t.isMistakeMock || t.isWeeklyMock || id.startsWith('weekly_mock_')) return;
+    if (!id || t.isMistakeMock || t.isWeeklyMock || t.isWeeklyErrorTest || t.isRetryTest || id.startsWith('weekly_mock_') || id.startsWith('weekly_err_') || id.startsWith('reask_3721_') || id.startsWith('retry_wrong_')) return;
     if (!isCglFreshTest(t)) return;
     map.set(id, t);
   };
@@ -630,8 +633,8 @@ export const collectSolvedTestQuestions = (remoteTests = []) => {
     if (!t) return;
     const id = String(t._id || t.id || '');
     if (!id) return;
-    // Skip previous weekly mocks & ALL old pre-reset MPSC tests
-    if (t.isWeeklyMock || id.startsWith('weekly_mock_')) return;
+    // Skip previous weekly mocks, weekly error tests & ALL old pre-reset MPSC tests
+    if (t.isWeeklyMock || t.isWeeklyErrorTest || t.isRetryTest || id.startsWith('weekly_mock_') || id.startsWith('weekly_err_') || id.startsWith('reask_3721_') || id.startsWith('retry_wrong_')) return;
     if (!isCglFreshTest(t)) return;
     if (!allTestsMap.has(id) || ((t.questions?.length || 0) > (allTestsMap.get(id).questions?.length || 0))) {
       allTestsMap.set(id, t);

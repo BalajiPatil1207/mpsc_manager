@@ -34,6 +34,15 @@ import {
   PYQ_DRILLS
 } from '../utils/testLauncher.js';
 
+import {
+  getWeeklyErrorPool,
+  getWeeklyErrorCycle,
+  recordTestIntoWeeklyErrorPool,
+  generateWeeklyErrorTest,
+  maybeAutoCreateWeeklyErrorTest,
+  markWeeklyErrorTestSolved
+} from '../utils/weeklyErrorPool.js';
+
 // ==========================================
 // 1. Deficit Tracker Unit Tests
 // ==========================================
@@ -221,5 +230,128 @@ test('getSolvedTestIds combines solved tests and history', () => {
   assert.ok(solvedSet.has('test_2'));
   assert.ok(solvedSet.has('test_3'));
   assert.ok(!solvedSet.has('test_4'));
+});
+
+// ==========================================
+// 5. Weekly Wrong & Unsolved Pool Unit Tests
+// ==========================================
+
+test('weeklyErrorPool deduplicates a question missed 12 times in a week to strictly 1 entry', () => {
+  localStorage.clear();
+  const baseTime = 1_700_000_000_000;
+  const repeatedQ = {
+    question: 'If x + 1/x = 3, find x^3 + 1/x^3',
+    options: ['18', '27', '36', '9'],
+    correctOption: 0,
+    subject: 'Maths',
+    chapter: 'Algebra'
+  };
+  const unsolvedQ = {
+    question: 'Capital of Maharashtra?',
+    options: ['Mumbai', 'Pune', 'Nagpur', 'Nashik'],
+    correctOption: 0,
+    subject: 'GK'
+  };
+
+  // Miss repeatedQ 6 times as wrong and 6 times as unsolved (12 times total!)
+  for (let i = 0; i < 6; i++) {
+    recordTestIntoWeeklyErrorPool({
+      testId: `t_wrong_${i}`,
+      testTitle: `Test Wrong ${i}`,
+      questions: [repeatedQ],
+      answers: { 0: 1 }, // wrong
+      now: baseTime + i * 1000
+    });
+  }
+  for (let i = 0; i < 6; i++) {
+    recordTestIntoWeeklyErrorPool({
+      testId: `t_unsolved_${i}`,
+      testTitle: `Test Unsolved ${i}`,
+      questions: [repeatedQ, unsolvedQ],
+      answers: {}, // both unsolved
+      now: baseTime + 10_000 + i * 1000
+    });
+  }
+
+  const pool = getWeeklyErrorPool();
+  assert.equal(pool.length, 2, 'Pool must contain only 2 unique questions');
+  const algebraItem = pool.find(item => item.question.includes('x + 1/x'));
+  assert.equal(algebraItem.missCount, 12);
+  assert.equal(algebraItem.wrongCount, 6);
+  assert.equal(algebraItem.unsolvedCount, 6);
+
+  // Before 7 days, auto-create must NOT create a test
+  assert.equal(maybeAutoCreateWeeklyErrorTest(baseTime + 3 * 86400_000), null);
+  assert.equal(generateWeeklyErrorTest({ force: false, now: baseTime + 6 * 86400_000 }).error, 'WEEK_NOT_COMPLETE');
+
+  // After 7 days, auto-create MUST create ONE test with each question strictly ONCE
+  const week1Test = maybeAutoCreateWeeklyErrorTest(baseTime + 7 * 86400_000 + 1000);
+  assert.ok(week1Test);
+  assert.equal(week1Test.questions.length, 2);
+  const qTexts = week1Test.questions.map(q => q.question);
+  assert.equal(new Set(qTexts).size, 2);
+});
+
+test('weeklyErrorPool removes correct answers after weekly test & carries over wrong/unsolved to next week', () => {
+  localStorage.clear();
+  const week1Start = 1_700_000_000_000;
+  const q1 = { question: 'Q1 Correct Next Time', options: ['A', 'B', 'C', 'D'], correctOption: 0 };
+  const q2 = { question: 'Q2 Still Wrong', options: ['A', 'B', 'C', 'D'], correctOption: 1 };
+  const q3 = { question: 'Q3 Still Unsolved', options: ['A', 'B', 'C', 'D'], correctOption: 2 };
+  const q4 = { question: 'Q4 New Week 2 Mistake', options: ['A', 'B', 'C', 'D'], correctOption: 3 };
+
+  // Week 1: all 3 missed (wrong/unsolved)
+  recordTestIntoWeeklyErrorPool({
+    testId: 'w1_t1',
+    questions: [q1, q2, q3],
+    answers: { 0: 1, 1: 0 }, // q1 wrong, q2 wrong, q3 unsolved
+    now: week1Start
+  });
+
+  // Week 1 test generated after 7 days
+  const week1Test = maybeAutoCreateWeeklyErrorTest(week1Start + 7 * 86400_000);
+  assert.ok(week1Test);
+  assert.equal(week1Test.questions.length, 3);
+
+  // User solves Week 1 test: q1 CORRECT, q2 WRONG, q3 UNSOLVED
+  const answersMap = {};
+  week1Test.questions.forEach((q, idx) => {
+    if (q.question === q1.question) answersMap[idx] = 0; // correct
+    if (q.question === q2.question) answersMap[idx] = 3; // still wrong
+    // q3 omitted -> unsolved
+  });
+
+  const submitRes = recordTestIntoWeeklyErrorPool({
+    testId: week1Test.id,
+    questions: week1Test.questions,
+    answers: answersMap,
+    isWeeklyErrorTest: true,
+    now: week1Start + 7 * 86400_000 + 5000
+  });
+  markWeeklyErrorTestSolved(week1Test.id, submitRes, week1Start + 7 * 86400_000 + 5000);
+
+  assert.equal(submitRes.removedCount, 1);
+  assert.equal(submitRes.carriedOverCount, 2);
+  assert.equal(getWeeklyErrorPool().length, 2);
+
+  // Week 2: user misses q4 (new) AND q2 (repeat from Week 1!)
+  recordTestIntoWeeklyErrorPool({
+    testId: 'w2_t1',
+    questions: [q2, q4],
+    answers: { 0: 0, 1: 1 },
+    now: week1Start + 9 * 86400_000
+  });
+
+  const week2Pool = getWeeklyErrorPool();
+  assert.equal(week2Pool.length, 3, 'Pool must have carried-over q2, q3 + new q4 with zero duplicates');
+
+  // After another 7 days from Week 1 generation, Week 2 test includes q2 (1x!), q3 (1x!), q4 (1x!)
+  const week2Cycle = getWeeklyErrorCycle(week1Start + 14 * 86400_000);
+  assert.equal(week2Cycle.isWeekComplete, true);
+  const week2Test = maybeAutoCreateWeeklyErrorTest(week1Start + 14 * 86400_000);
+  assert.ok(week2Test);
+  assert.equal(week2Test.questions.length, 3);
+  assert.equal(week2Test.carriedOverCount, 2);
+  assert.ok(!week2Test.questions.some(q => q.question === q1.question));
 });
 

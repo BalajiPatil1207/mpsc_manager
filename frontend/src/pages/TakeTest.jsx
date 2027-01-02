@@ -14,6 +14,13 @@ import EditQuestionModal from '../components/EditQuestionModal';
 import { MPSC_SEED_MOCKS } from '../data/mpscMockTestsSeed';
 import { recordTestXp } from '../utils/xpTracker';
 import { recordQuestionAttempts } from '../utils/deepAnalysis';
+import {
+  recordTestIntoWeeklyErrorPool,
+  markWeeklyErrorTestSolved,
+  maybeAutoCreateWeeklyErrorTest,
+  syncQuestionEditInWeeklyPool,
+  getWeeklyErrorTests
+} from '../utils/weeklyErrorPool';
 
 // --- TEST SCORING & PERSISTENT OVERRIDES ENGINE ---
 export const calculateTestScore = (questionsList = [], userAnswers = {}, scheme = 'group_c') => {
@@ -393,10 +400,20 @@ const TakeTest = () => {
   const [loading, setLoading] = useState(true);
   const rawTestQuestionsRef = useRef(null);
 
-  const isMistake = Boolean(
+  const isWeeklyErrorTest = Boolean(
+    test?.isWeeklyErrorTest ||
+    (testId && testId.toString().startsWith('weekly_err_'))
+  );
+
+  const isLegacyMistake = Boolean(
     (testId && testId.toString().toLowerCase().includes('mistake')) ||
     test?.isMistakeMock || 
-    test?.parentTestId ||
+    test?.parentTestId
+  );
+
+  const isMistake = Boolean(
+    isWeeklyErrorTest ||
+    isLegacyMistake ||
     (test?.title && (test.title.toLowerCase().includes('mistake') || test.title.includes('चुका') || test.title.includes('रिव्हिजन'))) ||
     (test?.topic && (test.topic.toLowerCase().includes('mistake') || test.topic.includes('चुका') || test.topic.includes('रिव्हिजन')))
   );
@@ -531,10 +548,15 @@ const TakeTest = () => {
               if (mistakeMatch) {
                 fetchedTest = JSON.parse(JSON.stringify(mistakeMatch));
               } else {
-                const cachedPractice = JSON.parse(localStorage.getItem('mpsc_cached_practice') || '[]');
-                const practiceMatch = cachedPractice.find(m => (m._id || m.id) === testId);
-                if (practiceMatch) {
-                  fetchedTest = JSON.parse(JSON.stringify(practiceMatch));
+                const weeklyErrMatch = getWeeklyErrorTests().find(m => (m._id || m.id) === testId);
+                if (weeklyErrMatch) {
+                  fetchedTest = JSON.parse(JSON.stringify(weeklyErrMatch));
+                } else {
+                  const cachedPractice = JSON.parse(localStorage.getItem('mpsc_cached_practice') || '[]');
+                  const practiceMatch = cachedPractice.find(m => (m._id || m.id) === testId);
+                  if (practiceMatch) {
+                    fetchedTest = JSON.parse(JSON.stringify(practiceMatch));
+                  }
                 }
               }
             }
@@ -858,28 +880,30 @@ const TakeTest = () => {
       localStorage.setItem('mpsc_cached_mocks', JSON.stringify(updatedMocks));
     } catch(e) {}
 
-    // 3. Mark in mpsc_cached_practice so Practice.jsx shows isSolved = true
-    try {
-      const cachedPractice = JSON.parse(localStorage.getItem('mpsc_cached_practice') || '[]');
-      let practiceFound = false;
-      const updatedPractice = cachedPractice.map(p => {
-        if ((p._id || p.id) === testId) {
-          practiceFound = true;
-          const attempted = Array.isArray(p.attemptedBy) ? [...p.attemptedBy] : [];
+    // 3. Mark in mpsc_cached_practice so Practice.jsx shows isSolved = true (skip weekly error & mistake tests)
+    if (!isWeeklyErrorTest && !isLegacyMistake) {
+      try {
+        const cachedPractice = JSON.parse(localStorage.getItem('mpsc_cached_practice') || '[]');
+        let practiceFound = false;
+        const updatedPractice = cachedPractice.map(p => {
+          if ((p._id || p.id) === testId) {
+            practiceFound = true;
+            const attempted = Array.isArray(p.attemptedBy) ? [...p.attemptedBy] : [];
+            if (!attempted.includes(currentUserId)) attempted.push(currentUserId);
+            if (!attempted.includes('anonymous')) attempted.push('anonymous');
+            return { ...p, attemptedBy: attempted, isSolved: true };
+          }
+          return p;
+        });
+        if (!practiceFound && test) {
+          const attempted = Array.isArray(test.attemptedBy) ? [...test.attemptedBy] : [];
           if (!attempted.includes(currentUserId)) attempted.push(currentUserId);
           if (!attempted.includes('anonymous')) attempted.push('anonymous');
-          return { ...p, attemptedBy: attempted, isSolved: true };
+          updatedPractice.unshift({ ...test, attemptedBy: attempted, isSolved: true });
         }
-        return p;
-      });
-      if (!practiceFound && test) {
-        const attempted = Array.isArray(test.attemptedBy) ? [...test.attemptedBy] : [];
-        if (!attempted.includes(currentUserId)) attempted.push(currentUserId);
-        if (!attempted.includes('anonymous')) attempted.push('anonymous');
-        updatedPractice.unshift({ ...test, attemptedBy: attempted, isSolved: true });
-      }
-      localStorage.setItem('mpsc_cached_practice', JSON.stringify(updatedPractice));
-    } catch(e) {}
+        localStorage.setItem('mpsc_cached_practice', JSON.stringify(updatedPractice));
+      } catch(e) {}
+    }
 
     try {
       window.dispatchEvent(new Event('mpsc_test_submitted'));
@@ -963,81 +987,77 @@ const TakeTest = () => {
       console.warn("Failed to store test history", histErr);
     }
 
-    // 5. 📕 AUTO-SAVE WRONG QUESTIONS INTO MISTAKE BOOK
-    if (wrongQuestionsList.length > 0 && !isMistake) {
+    // 5. 📦 SINGLE WEEKLY WRONG & UNSOLVED POOL (NO immediate mistake test creation!)
+    // - Normal test: stores ALL wrong & unsolved questions in ONE deduplicated pool.
+    //   Once 7 days pass, 1 weekly test is auto-created containing each unique question ONCE.
+    // - Weekly Error Test: correct answers are REMOVED; wrong & unsolved STAY for next week!
+    if (isWeeklyErrorTest) {
       try {
-        const cachedMistakes = JSON.parse(localStorage.getItem('mpsc_cached_mistakes') || '[]');
-        const existingIdx = cachedMistakes.findIndex(m => m.parentTestId === testId);
-
-        if (existingIdx !== -1) {
-          const existingMock = cachedMistakes[existingIdx];
-          const mergedQuestions = [...existingMock.questions];
-          wrongQuestionsList.forEach(wq => {
-            if (!mergedQuestions.some(q => q.question === wq.question)) {
-              mergedQuestions.push(wq);
-            }
-          });
-          existingMock.questions = mergedQuestions;
-          existingMock.timeLimit = Math.max(mergedQuestions.length, 5);
-          existingMock.updatedAt = new Date().toISOString();
-          cachedMistakes[existingIdx] = existingMock;
-        } else {
-          const mistakeId = `mistake_${testId}_${Date.now()}`;
-          const newMistakeMock = {
-            id: mistakeId,
-            _id: mistakeId,
-            title: `Mistakes: ${test.title || 'MPSC Test'}`,
-            subject: test.subject || 'सामान्य अध्ययन',
-            topic: test.topic || `${test.title || 'Test'} चुका रिव्हिजन`,
-            timeLimit: Math.max(wrongQuestionsList.length, 5),
-            questions: wrongQuestionsList,
-            markingScheme: markingScheme,
-            isMistakeMock: true,
-            parentTestId: testId,
-            createdBy: currentUserId,
-            createdAt: new Date().toISOString(),
-            attemptedBy: []
-          };
-          cachedMistakes.unshift(newMistakeMock);
-        }
-        localStorage.setItem('mpsc_cached_mistakes', JSON.stringify(cachedMistakes));
-
-        // ALSO save to mpsc_cached_mocks so /test/:id can open it directly!
-        const cachedMocks = JSON.parse(localStorage.getItem('mpsc_cached_mocks') || '[]');
-        cachedMistakes.forEach(mm => {
-          if (!cachedMocks.some(m => (m._id || m.id) === mm.id)) {
-            cachedMocks.unshift(mm);
-          }
+        const poolResult = recordTestIntoWeeklyErrorPool({
+          testId,
+          testTitle: test.title || 'Weekly Wrong & Unsolved Test',
+          testSubject: test.subject || 'Weekly Wrong & Unsolved',
+          testTopic: test.topic || '',
+          questions: test.questions || [],
+          answers,
+          isWeeklyErrorTest: true
         });
-        localStorage.setItem('mpsc_cached_mocks', JSON.stringify(cachedMocks));
+        markWeeklyErrorTestSolved(testId, {
+          score: currentScore,
+          maxScore,
+          accuracy: Number(testPercent.toFixed(1)),
+          correctCount,
+          wrongCount,
+          unattemptedCount,
+          removedCount: poolResult.removedCount,
+          carriedOverCount: poolResult.carriedOverCount
+        });
 
-        // Background sync to backend Firestore so it persists everywhere
-        const toSync = cachedMistakes[existingIdx !== -1 ? existingIdx : 0];
-        if (toSync) {
-          axios.post('https://mpsc-manager.onrender.com/api/custom-tests', {
-            title: toSync.title,
-            subject: toSync.subject,
-            topic: toSync.topic,
-            timeLimit: toSync.timeLimit,
-            questions: toSync.questions,
-            markingScheme: toSync.markingScheme,
-            isMistakeMock: true,
-            parentTestId: testId,
-            createdBy: currentUserId,
-            creatorName: userName
-          }).catch(err => console.warn("Backend mistake sync notice:", err?.message));
+        if (poolResult.carriedOverCount === 0) {
+          toast.success(
+            `🎉 उत्कृष्ट! सर्व Wrong & Unsolved प्रश्न बरोबर आले व Pool मधून काढले!`,
+            { icon: '✨', duration: 5000 }
+          );
+        } else {
+          toast.success(
+            `📦 ${poolResult.removedCount} बरोबर आले (काढले)! ${poolResult.carriedOverCount} Wrong/Unsolved प्रश्न पुढच्या आठवड्याच्या टेस्टमध्ये जोडले जातील.`,
+            { icon: '🔁', duration: 5500 }
+          );
+        }
+      } catch (poolErr) {
+        console.warn("Failed to update weekly error pool on weekly test submit", poolErr);
+      }
+    } else if (!isLegacyMistake) {
+      try {
+        const poolResult = recordTestIntoWeeklyErrorPool({
+          testId,
+          testTitle: test.title || 'SSC CGL Test',
+          testSubject: test.subject || 'SSC CGL',
+          testTopic: test.topic || test.subject || 'SSC CGL',
+          questions: test.questions || [],
+          answers,
+          isWeeklyErrorTest: false
+        });
+
+        const missedNow = wrongCount + unattemptedCount;
+        if (missedNow > 0) {
+          toast.success(
+            `📦 ${missedNow} Wrong/Unsolved प्रश्न Weekly Pool मध्ये सेव्ह झाले (नवीन: ${poolResult.addedCount}, आधीच होते: ${poolResult.updatedCount}). १ आठवडा पूर्ण झाल्यावर युनिक टेस्ट बनेल!`,
+            { icon: '🗂️', duration: 5000 }
+          );
         }
 
-        try {
-          window.dispatchEvent(new Event('mpsc_mistakes_updated'));
-          window.dispatchEvent(new Event('storage'));
-        } catch(e) {}
-
-        toast.success(`📕 ${wrongQuestionsList.length} चुकीचे प्रश्न Mistake Book मध्ये सेव्ह झाले!`, { icon: '📝', duration: 4000 });
-      } catch (mistakeErr) {
-        console.warn("Failed to store local mistake mock", mistakeErr);
+        const autoCreated = maybeAutoCreateWeeklyErrorTest();
+        if (autoCreated) {
+          toast.success(
+            `📅 १ आठवडा पूर्ण! ${autoCreated.questions.length} युनिक Wrong & Unsolved प्रश्नांची टेस्ट तयार झाली आहे!`,
+            { icon: '🎯', duration: 6000 }
+          );
+        }
+      } catch (poolErr) {
+        console.warn("Failed to store wrong & unsolved questions in weekly pool", poolErr);
       }
-    } else if (isMistake) {
+    } else if (isLegacyMistake) {
       try {
         const cachedMistakes = JSON.parse(localStorage.getItem('mpsc_cached_mistakes') || '[]');
         if (wrongQuestionsList.length === 0) {
@@ -1211,8 +1231,11 @@ const TakeTest = () => {
       correctOption: originalCorrect
     });
 
-    // 3. Update all mock/practice caches
+    // 3. Update all mock/practice caches & weekly error pool
     updateTestInAllCaches(testId, originalQIdx, qText, {
+      correctOption: originalCorrect
+    });
+    syncQuestionEditInWeeklyPool(qText, {
       correctOption: originalCorrect
     });
 
@@ -1299,6 +1322,12 @@ const TakeTest = () => {
       correctOption,
       explanation
     }, answers[qIndex]);
+    syncQuestionEditInWeeklyPool(qText, {
+      question,
+      options,
+      correctOption,
+      explanation
+    });
 
     // 3. Recalculate score immediately if test was submitted
     if (submitted) {

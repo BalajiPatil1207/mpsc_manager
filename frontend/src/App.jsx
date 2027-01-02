@@ -10,6 +10,7 @@ import Sidebar from './components/Sidebar';
 import BottomNav from './components/BottomNav';
 import { ensureFreshCglWorkspace } from './utils/dailyTargets';
 import { checkRoutineAlarmTick, unlockAlarmAudio, stopAlarmRing, startAlarmRing } from './utils/routineTracker';
+import { maybeAutoCreateWeeklyErrorTest } from './utils/weeklyErrorPool';
 import { sendPushNotification } from './utils/notify';
 
 // One-time cleanup: clear all old MPSC cached tests/PYQs/983 solved questions so user starts 100% fresh for SSC CGL
@@ -92,6 +93,15 @@ function App() {
     // Listen for ringing alarm overlay events
     const onAlarmRing = (e) => setRingingSlot(e.detail || { id: 'r_wake', emoji: '⏰', label: '6:00 - 6:30', title: 'Uthne, anghol, tayar hone' });
     window.addEventListener('cgl_alarm_ring', onAlarmRing);
+
+    // Auto-create 1-week Wrong & Unsolved test if 7 days have passed
+    const autoWeeklyErr = maybeAutoCreateWeeklyErrorTest();
+    if (autoWeeklyErr) {
+      toast.success(
+        `📅 १ आठवडा पूर्ण! ${autoWeeklyErr.questions.length} युनिक Wrong & Unsolved प्रश्नांची टेस्ट तयार झाली!`,
+        { icon: '🎯', duration: 6000 }
+      );
+    }
 
     // 6:00 AM wake-up & daily routine slot alarm checker (fires across any open tab/page)
     checkRoutineAlarmTick(sendPushNotification);
