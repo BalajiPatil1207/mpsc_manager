@@ -212,10 +212,18 @@ export const buildReaskTest = (items = []) => {
 };
 
 // Full Computed Report matching exact user table!
-export const computeDeepAnalysis = () => {
-  const log = getAttemptsLog();
+// range: 'all' | '7d' | 'today'
+export const computeDeepAnalysis = (range = 'all', now = Date.now()) => {
+  const fullLog = getAttemptsLog();
   const reaskQueue = getReaskQueue();
-  const now = Date.now();
+  const todayIso = getDateIso(now);
+  const sevenDaysAgoMs = now - 7 * 24 * 60 * 60 * 1000;
+
+  const log = fullLog.filter(entry => {
+    if (range === 'today') return (entry.date || getDateIso(entry.timestamp)) === todayIso;
+    if (range === '7d') return (Number(entry.timestamp) || 0) >= sevenDaysAgoMs;
+    return true;
+  });
 
   const total = log.length;
   let correct = 0;
@@ -302,15 +310,47 @@ export const computeDeepAnalysis = () => {
   const avgSpeedSec = timeCount > 0 ? Math.round(timeSum / timeCount) : 0;
 
   const finalizeRow = (r) => {
-    const acc = r.attempted > 0 ? Math.round((r.correct / r.attempted) * 100) : 0;
     const avgSec = r.timeCount > 0 ? Math.round(r.timeSum / r.timeCount) : 0;
+    if (r.attempted === 0) {
+      return {
+        ...r,
+        accuracy: null,
+        avgSec,
+        mastery: {
+          tier: 'Not Attempted',
+          action: 'Ajun attempt kela nahi',
+          color: '#64748b',
+          bg: 'rgba(100,116,139,0.14)'
+        }
+      };
+    }
+    const acc = Math.round((r.correct / r.attempted) * 100);
     return { ...r, accuracy: acc, avgSec, mastery: classifyMastery(acc) };
   };
 
-  const subjectRows = Object.values(bySubject).map(finalizeRow).sort((a, b) => a.accuracy - b.accuracy);
-  const chapterRows = Object.values(byChapter).map(finalizeRow).sort((a, b) => a.accuracy - b.accuracy);
+  // Real attempted weak chapters come first; Not Attempted chapters go at the bottom
+  const sortMasteryRows = (a, b) => {
+    if (a.attempted === 0 && b.attempted > 0) return 1;
+    if (b.attempted === 0 && a.attempted > 0) return -1;
+    if (a.attempted === 0 && b.attempted === 0) return b.skipped - a.skipped;
+    return a.accuracy - b.accuracy || b.wrong - a.wrong;
+  };
 
-  const dailySeries = Object.values(byDate)
+  const subjectRows = Object.values(bySubject).map(finalizeRow).sort(sortMasteryRows);
+  const chapterRows = Object.values(byChapter).map(finalizeRow).sort(sortMasteryRows);
+
+  // Build Daily Graph from full log so Aaj vs Kal trend stays visible across filters
+  const fullByDate = {};
+  fullLog.forEach(entry => {
+    const dKey = entry.date || getDateIso(entry.timestamp);
+    if (!fullByDate[dKey]) fullByDate[dKey] = { date: dKey, total: 0, attempted: 0, correct: 0, wrong: 0 };
+    fullByDate[dKey].total++;
+    if (entry.status !== 'skipped') fullByDate[dKey].attempted++;
+    if (entry.status === 'correct') fullByDate[dKey].correct++;
+    if (entry.status === 'wrong') fullByDate[dKey].wrong++;
+  });
+
+  const dailySeries = Object.values(fullByDate)
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-10)
     .map(d => ({
@@ -332,6 +372,8 @@ export const computeDeepAnalysis = () => {
   const upcomingReask = reaskQueue.filter(item => (item.dueAt || 0) > now).sort((a, b) => a.dueAt - b.dueAt);
 
   return {
+    range,
+    hasAnyData: fullLog.length > 0,
     total,
     attempted,
     correct,

@@ -44,6 +44,12 @@ import {
   markWeeklyErrorTestSolved
 } from '../utils/weeklyErrorPool.js';
 
+import {
+  ATTEMPTS_LOG_KEY,
+  computeDeepAnalysis,
+  getDateIso
+} from '../utils/deepAnalysis.js';
+
 // ==========================================
 // 1. Deficit Tracker Unit Tests
 // ==========================================
@@ -359,5 +365,63 @@ test('weeklyErrorPool removes correct answers after weekly test & carries over w
   assert.equal(week2Test.questions.length, 3);
   assert.equal(week2Test.carriedOverCount, 2);
   assert.ok(!week2Test.questions.some(q => q.question === q1.question));
+});
+
+// ==========================================
+// 6. Deep Analysis Unit Tests
+// ==========================================
+
+test('computeDeepAnalysis marks skipped-only chapters as Not Attempted and filters Today / 7D / All', () => {
+  localStorage.clear();
+  const now = new Date('2027-01-02T12:00:00Z').getTime();
+  const todayIso = getDateIso(now);
+  const oldTs = now - 10 * 86400_000;
+  const oldIso = getDateIso(oldTs);
+
+  const entries = [
+    {
+      id: 'a1',
+      subject: 'Maths',
+      chapter: 'Mensuration',
+      status: 'skipped',
+      timeSeconds: 10,
+      date: todayIso,
+      timestamp: now
+    },
+    {
+      id: 'a2',
+      subject: 'Maths',
+      chapter: 'Algebra',
+      status: 'wrong',
+      timeSeconds: 25,
+      date: todayIso,
+      timestamp: now
+    },
+    {
+      id: 'a3',
+      subject: 'GK',
+      chapter: 'History',
+      status: 'correct',
+      timeSeconds: 12,
+      date: oldIso,
+      timestamp: oldTs
+    }
+  ];
+  localStorage.setItem(ATTEMPTS_LOG_KEY, JSON.stringify(entries));
+
+  const allReport = computeDeepAnalysis('all', now);
+  assert.equal(allReport.total, 3);
+  assert.equal(allReport.chapterRows[0].chapter, 'Algebra'); // real 0% Weak comes first
+  const mens = allReport.chapterRows.find(c => c.chapter === 'Mensuration');
+  assert.equal(mens.accuracy, null);
+  assert.equal(mens.mastery.tier, 'Not Attempted');
+  assert.equal(allReport.chapterRows[allReport.chapterRows.length - 1].chapter, 'Mensuration');
+
+  const todayReport = computeDeepAnalysis('today', now);
+  assert.equal(todayReport.total, 2);
+  assert.equal(todayReport.dailySeries.length, 2); // full graph stays visible for Aaj vs Kal
+
+  const weekReport = computeDeepAnalysis('7d', now);
+  assert.equal(weekReport.total, 2);
 });
 

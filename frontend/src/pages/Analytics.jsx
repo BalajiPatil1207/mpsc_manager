@@ -21,9 +21,21 @@ import {
   buildReaskTest
 } from '../utils/deepAnalysis';
 
+const formatShortDate = (iso) => {
+  if (!iso) return '';
+  try {
+    const [y, m, d] = iso.split('-').map(Number);
+    if (!y || !m || !d) return iso;
+    return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  } catch {
+    return iso;
+  }
+};
+
 const Analytics = () => {
   const navigate = useNavigate();
   const [tick, setTick] = useState(0);
+  const [range, setRange] = useState('all'); // 'today' | '7d' | 'all'
   const [showAllWrong, setShowAllWrong] = useState(false);
 
   useEffect(() => {
@@ -36,7 +48,7 @@ const Analytics = () => {
     };
   }, []);
 
-  const report = useMemo(() => computeDeepAnalysis(), [tick]);
+  const report = useMemo(() => computeDeepAnalysis(range), [tick, range]);
 
   const handleTagError = (attemptId, errorType) => {
     tagAttemptErrorType(attemptId, errorType);
@@ -75,7 +87,7 @@ const Analytics = () => {
       </div>
 
       {/* Empty State */}
-      {report.total === 0 ? (
+      {!report.hasAnyData ? (
         <div className="cgl-card-elevated" style={{ textAlign: 'center', padding: '48px 24px' }}>
           <div style={{
             width: '64px',
@@ -107,6 +119,35 @@ const Analytics = () => {
         </div>
       ) : (
         <>
+          {/* Compact 3-button Period Filter */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+            <div style={{ display: 'inline-flex', gap: '6px', padding: '4px', borderRadius: '12px', background: 'var(--glass-bg)', border: '1px solid var(--border-color)' }}>
+              {[
+                { key: 'today', label: 'Today' },
+                { key: '7d', label: '7 Days' },
+                { key: 'all', label: 'All Time' }
+              ].map(opt => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setRange(opt.key)}
+                  className="cgl-btn-chip"
+                  style={
+                    range === opt.key
+                      ? { background: 'var(--accent-primary)', color: '#fff', borderColor: 'var(--accent-primary)', fontWeight: 800 }
+                      : { border: 'none', background: 'transparent' }
+                  }
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <span className="cgl-muted-sm">
+              {range === 'today' ? 'Fakt aajcha data' : range === '7d' ? 'Magil 7 divasancha data' : 'Sarva ekatrit (All-Time) data'}
+              {report.total === 0 ? ' • Ya kalavadhit test nahi' : ''}
+            </span>
+          </div>
+
           {/* 1. Core Summary KPIs */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
             <div className="cgl-kpi-card">
@@ -223,12 +264,12 @@ const Analytics = () => {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)' }}>⏱ {s.avgSec}s/Q</span>
                         <span style={{ padding: '2px 8px', borderRadius: '999px', fontSize: '0.7rem', fontWeight: 800, background: s.mastery.bg, color: s.mastery.color }}>
-                          {s.accuracy}% • {s.mastery.tier}
+                          {s.attempted === 0 ? s.mastery.tier : `${s.accuracy}% • ${s.mastery.tier}`}
                         </span>
                       </div>
                     </div>
                     <div className="cgl-progress-track" style={{ marginTop: 0 }}>
-                      <div className="cgl-progress-fill" style={{ width: `${s.accuracy}%`, background: s.mastery.color }} />
+                      <div className="cgl-progress-fill" style={{ width: `${s.accuracy || 0}%`, background: s.mastery.color }} />
                     </div>
                     <div className="cgl-muted-sm" style={{ marginTop: '3px' }}>
                       → {s.mastery.action} (✓{s.correct} ✗{s.wrong} ⏭{s.skipped})
@@ -282,7 +323,7 @@ const Analytics = () => {
                         <div className="cgl-muted-sm" style={{ fontSize: '0.72rem' }}>{ch.subject}</div>
                       </td>
                       <td style={{ padding: '12px 8px', fontWeight: 800, color: ch.mastery.color }}>
-                        {ch.accuracy}%
+                        {ch.attempted === 0 ? '—' : `${ch.accuracy}%`}
                       </td>
                       <td style={{ padding: '12px 8px', color: 'var(--text-secondary)' }}>
                         {ch.avgSec}s/Q
@@ -330,6 +371,15 @@ const Analytics = () => {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px', alignItems: 'center' }}>
                       <span className="cgl-subject-tag">{w.subject} • {w.chapter}</span>
                       {w.topic && w.topic !== w.chapter && <span className="cgl-muted-sm">{w.topic}</span>}
+                      {w.date && (
+                        <span
+                          title={w.testTitle || ''}
+                          className="cgl-muted-sm"
+                          style={{ padding: '2px 8px', borderRadius: '999px', background: 'var(--glass-bg)', border: '1px solid var(--border-color)', fontSize: '0.72rem', fontWeight: 700 }}
+                        >
+                          📅 {formatShortDate(w.date)}
+                        </span>
+                      )}
                       <span className="cgl-muted-sm" style={{ marginLeft: 'auto', fontWeight: 700 }}>
                         {w.difficulty} • ⏱ {w.timeSeconds}s
                       </span>
